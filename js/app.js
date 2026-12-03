@@ -1,5 +1,6 @@
 import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, recentAudit } from './db.js';
 import * as A from './actions.js';
+import { renderDisclosure } from './disclosure.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -75,6 +76,7 @@ function render(fromData = false) {
   if (page === 'store') renderStore(decodeURIComponent(arg));
   else if (page === 'import') renderImport();
   else if (page === 'audit') renderAudit();
+  else if (page === 'disclosure') renderDisclosure(view);
   else renderList();
 }
 
@@ -294,11 +296,11 @@ function renderStore(id) {
     openModal(formHtml(`휴점 등록 — ${esc(s.name)}`, spec)); bindForm(spec, f => A.addSuspension(id, f));
   };
   $('#bClose').onclick = () => {
-    const spec = [['date', '폐점일 (영업 종료일)', 'date', { required: true }], ['endType', '종료 구분', 'select', { items: ['폐점', '계약종료', '계약해지'] }],
+    const spec = [['date', '폐점일 (영업 종료일)', 'date', { required: true }], ['endType', '종료 구분 (정보공개서)', 'select', { items: ['계약해지', '계약종료'], hint: '계약종료: 계약기간 만료로 종료 / 계약해지: 기간 중 해지·폐점' }],
       ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['offsetAmount', '상계금액(원)', 'number'],
       ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
       ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
-    openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate })); bindForm(spec, f => A.closeStore(id, f, today()));
+    openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate }, s.closeDate ? '수정 저장' : '저장')); bindForm(spec, f => A.closeStore(id, f, today()));
   };
   $('#bRename').onclick = () => {
     const spec = [['newId', '새 점포ID (POS 매장코드)', 'text', { required: true }]];
@@ -325,7 +327,7 @@ function editStoreForm(s) {
   const spec = [['name', '점포명', 'text', { required: true }], ['address', '주소', 'text', { full: true }], ['region', '지역', 'select', { items: REGIONS, blank: true }],
     ['area', '면적(㎡)', 'number'], ['areaSource', '면적근거', 'select', { items: ['2025 정보공개서 목록', '영업신고증', '계약서', '추정', '변동관리 입력값'], blank: true }],
     ['firstContractDate', '최초계약일', 'date'], ['baseDate', '영업기산일', 'date', { hint: '보통 계약일. 휴점 후 재설정 시 자동 변경' }], ['baseDateNote', '기산일 근거'],
-    ['openDate', '오픈일(내부)', 'date'], ['status', '상태', 'select', { items: STATUSES }], ['storeType', '점포구분', 'select', { items: ['가맹점', '직영점'] }],
+    ['openDate', '오픈일(내부)', 'date'], ['closeDate', '폐점일', 'date', { hint: '폐점 정산까지 입력하려면 "폐점 처리" 사용' }], ['status', '상태', 'select', { items: STATUSES }], ['storeType', '점포구분', 'select', { items: ['가맹점', '직영점'] }],
     ['disclosure', '공개구분', 'select', { items: DISCLOSURES }], ['excludeReason', '제외사유'], ['bizNo', '사업자번호'], ['_changeDate', '변경 적용일 (면적·상호·주소 변경 시)', 'date'],
     ['note', '비고', 'textarea', { full: true }]];
   openModal(formHtml(`기본정보 수정 — ${esc(s.name)}`, spec, s));

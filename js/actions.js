@@ -72,7 +72,7 @@ export async function closeStore(storeId, f, todayYmd) {
   const future = f.date > todayYmd;
   const closure = { lastDealDate: f.lastDealDate || '', unpaid: f.unpaid ?? null, deposit: f.deposit ?? null,
     offsetAmount: f.offsetAmount ?? null, returnAmount: f.returnAmount ?? null, returnDate: f.returnDate || '',
-    unpaidRemain: f.unpaidRemain ?? null, penalty: f.penalty ?? null, reason: f.reason || '', note: f.note || '' };
+    unpaidRemain: f.unpaidRemain ?? null, penalty: f.penalty ?? null, reason: f.reason || '', note: f.note || '', endType: f.endType || '계약해지' };
   const ops = [{ col: 'stores', id: storeId, data: { closeDate: f.date, status: future ? '폐점예정' : '폐점', closure } }];
   if (prev && !prev.endDate) ops.push({ col: 'tenures', id: prev.id, data: { endDate: f.date, endReason: f.endType || '폐점' } });
   ops.push(ev(storeId, f.date, future ? '폐점예정' : '폐점', prev?.owner || '', '', f.note || ''));
