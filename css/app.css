@@ -1,0 +1,73 @@
+:root{--pri:#C8102E;--ink:#1d1d1f;--mu:#6e6e73;--bd:#e3e3e8;--bg:#f6f6f8;--card:#fff;--ok:#1f8a4c;--warn:#b26b00;--err:#c62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;color:var(--ink);background:var(--bg)}
+.hidden{display:none!important}
+.muted{color:var(--mu)}
+.err{color:var(--err);min-height:18px}
+.btn{border:1px solid var(--bd);background:#fff;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.btn:hover{background:#f0f0f3}
+.btn.primary{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.primary:hover{opacity:.9}
+.btn.small{padding:4px 10px;font-size:12px}
+.btn.danger{color:var(--err)}
+input,select,textarea{font:inherit;border:1px solid var(--bd);border-radius:8px;padding:7px 10px;background:#fff;width:100%}
+textarea{min-height:60px}
+label{font-size:12px;color:var(--mu);display:block;margin-bottom:3px}
+
+.login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.login-box{background:#fff;padding:36px;border-radius:16px;width:340px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+.login-box h1{margin:0;font-size:22px}
+
+.top{display:flex;align-items:center;gap:24px;background:#fff;border-bottom:1px solid var(--bd);padding:0 20px;height:56px;position:sticky;top:0;z-index:10}
+.brand{font-weight:700;color:var(--pri);font-size:16px}
+.top nav{display:flex;gap:4px}
+.top nav a{padding:8px 12px;border-radius:8px;color:var(--ink);text-decoration:none}
+.top nav a.on{background:#fbe9ec;color:var(--pri);font-weight:600}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12px}
+.sync{font-size:12px}
+.sync.ok{color:var(--ok)}.sync.wait{color:var(--warn)}
+main{padding:20px;max-width:1500px;margin:0 auto}
+
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>div{min-width:120px;flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px}
+.grid .full{grid-column:1/-1}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px 14px;min-width:110px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:12px;color:var(--mu)}
+
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+th{background:#fafafb;font-weight:600;font-size:12px;color:var(--mu);position:sticky;top:56px;cursor:pointer}
+td.num,th.num{text-align:right}
+tr.click:hover td{background:#fff7f8;cursor:pointer}
+.tbl-wrap{overflow:auto;border:1px solid var(--bd);border-radius:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#eee}
+.b-영업{background:#e6f4ea;color:var(--ok)}.b-휴점{background:#fff4e0;color:var(--warn)}
+.b-폐점{background:#eee;color:#777}.b-폐점예정{background:#fdecea;color:var(--err)}.b-오픈예정{background:#e8f0fe;color:#1a56c4}
+.b-제외{background:#fdecea;color:var(--err)}
+
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
+.modal-box{background:#fff;border-radius:14px;padding:22px;width:min(760px,100%)}
+.modal-box h3{margin:0 0 14px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1}
+.loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(246,246,248,.8);z-index:40;font-size:15px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px}
+.kv dt{color:var(--mu);font-size:12px}.kv dd{margin:0}
+.hint{font-size:12px;color:var(--mu)}
+
+@media print{
+  .no-print,.top,.btn{display:none!important}
+  body{background:#fff;font-size:11px}
+  main{padding:0}
+  th{position:static}
+  .card,.tbl-wrap{border:none}
+  th,td{padding:4px 6px}
+}
+@media (max-width:700px){.top{flex-wrap:wrap;height:auto;padding:8px}.top .right{margin-left:0}main{padding:10px}}

@@ -1,0 +1,379 @@
+import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, recentAudit } from './db.js';
+import * as A from './actions.js';
+import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
+  toNum, fmt, pyeong, esc, seqId } from './util.js';
+
+const $ = s => document.querySelector(s);
+const view = $('#view');
+let routeKey = '';
+
+/* ---------- 공통 UI ---------- */
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
+function openModal(html) { $('#modalBody').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); $('#modalBody').innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+window.closeModal = closeModal;
+
+// 필드 스펙 → 폼 HTML. spec: [key, label, type, opts]
+function formHtml(title, spec, values = {}, submitLabel = '저장') {
+  const f = spec.map(([k, label, type = 'text', opts = {}]) => {
+    const v = values[k] ?? '';
+    let input;
+    if (type === 'select') input = `<select name="${k}">${(opts.blank ? ['<option value=""></option>'] : []).concat(opts.items.map(i => `<option ${String(i) === String(v) ? 'selected' : ''}>${esc(i)}</option>`)).join('')}</select>`;
+    else if (type === 'textarea') input = `<textarea name="${k}">${esc(v)}</textarea>`;
+    else input = `<input name="${k}" type="${type}" value="${esc(v)}" ${opts.required ? 'required' : ''} ${type === 'number' ? 'step="any"' : ''}>`;
+    return `<div class="${opts.full ? 'full' : ''}"><label>${label}${opts.required ? ' *' : ''}</label>${input}${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}</div>`;
+  }).join('');
+  return `<h3>${title}</h3><form id="mform"><div class="grid">${f}</div>
+    <div class="actions"><button type="button" class="btn" onclick="closeModal()">취소</button><button class="btn primary" type="submit">${submitLabel}</button></div></form>`;
+}
+function readForm(spec) {
+  const fd = new FormData($('#mform')); const o = {};
+  for (const [k, , type] of spec) { const v = (fd.get(k) ?? '').toString().trim(); o[k] = type === 'number' ? toNum(v) : type === 'date' ? toYMD(v) : v; }
+  return o;
+}
+function bindForm(spec, handler) {
+  $('#mform').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.submitter; btn.disabled = true;
+    try { await handler(readForm(spec)); closeModal(); toast('저장되었습니다'); }
+    catch (err) { console.error(err); alert('저장 실패: ' + (err.message || err)); btn.disabled = false; }
+  });
+}
+
+/* ---------- 인증 ---------- */
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  try { await login($('#email').value.trim(), $('#pw').value); }
+  catch (err) { $('#loginErr').textContent = '로그인 실패: 이메일 또는 비밀번호를 확인하세요'; }
+});
+$('#logoutBtn').addEventListener('click', () => { if (confirm('로그아웃할까요?')) logout(); });
+
+watchAuth(user => {
+  $('#loading').classList.add('hidden');
+  if (!user) { unsubscribeAll(); $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); return; }
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#who').textContent = user.email;
+  subscribeAll((col, err) => {
+    if (err) { toast('데이터 불러오기 오류: ' + err.code); return; }
+    const s = $('#sync'); s.textContent = state.pending ? '● 저장 대기 중' : '● 동기화됨'; s.className = 'sync ' + (state.pending ? 'wait' : 'ok');
+    if (['stores', 'tenures', 'events', 'suspensions'].every(c => state.ready[c])) render(true);
+  });
+});
+
+/* ---------- 라우팅 ---------- */
+window.addEventListener('hashchange', () => render());
+function render(fromData = false) {
+  const h = location.hash || '#/list';
+  const [, page, arg] = h.split('/');
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list')));
+  // 데이터 갱신으로 재렌더링될 때 입력 중인 필터 포커스 유지
+  const key = h;
+  if (fromData && key === routeKey && page === 'list') { renderListBody(); return; }
+  routeKey = key;
+  if (page === 'store') renderStore(decodeURIComponent(arg));
+  else if (page === 'import') renderImport();
+  else if (page === 'audit') renderAudit();
+  else renderList();
+}
+
+/* ---------- 점포 목록 ---------- */
+const F = { q: '', region: '', status: '', disclosure: '', cFrom: '', cTo: '', aMin: '', aMax: '', yMin: '', yMax: '', ref: today(), sort: 'id', dir: 1 };
+
+function enriched() {
+  return state.stores.map(s => {
+    const days = businessDays(s, state.suspensions, F.ref);
+    return { ...s, days, years: days === null ? null : days / 365, py: pyeong(s.area) };
+  });
+}
+function filtered() {
+  const q = F.q.toLowerCase();
+  return enriched().filter(s => {
+    if (q && !(`${s.id} ${s.name} ${s.currentOwner} ${s.address}`.toLowerCase().includes(q))) return false;
+    if (F.region && s.region !== F.region) return false;
+    if (F.status && s.status !== F.status) return false;
+    if (F.disclosure && s.disclosure !== F.disclosure) return false;
+    const cy = (s.firstContractDate || '').slice(0, 4);
+    if (F.cFrom && (!cy || cy < F.cFrom)) return false;
+    if (F.cTo && (!cy || cy > F.cTo)) return false;
+    if (F.aMin !== '' && !(s.area >= Number(F.aMin))) return false;
+    if (F.aMax !== '' && !(s.area <= Number(F.aMax))) return false;
+    if (F.yMin !== '' && !(s.years !== null && s.years >= Number(F.yMin))) return false;
+    if (F.yMax !== '' && !(s.years !== null && s.years <= Number(F.yMax))) return false;
+    return true;
+  }).sort((a, b) => {
+    const x = a[F.sort] ?? '', y = b[F.sort] ?? '';
+    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * F.dir;
+  });
+}
+
+const COLS = [['id', '점포ID'], ['name', '점포명'], ['region', '지역'], ['currentOwner', '현 점주'], ['status', '상태'], ['disclosure', '공개구분'],
+  ['firstContractDate', '최초계약일'], ['baseDate', '영업기산일'], ['days', '영업일수', 'num'], ['area', '면적(㎡)', 'num'], ['py', '평', 'num'], ['closeDate', '폐점일']];
+
+function renderList() {
+  const opt = (items, v) => `<option value="">전체</option>` + items.map(i => `<option ${i === v ? 'selected' : ''}>${i}</option>`).join('');
+  view.innerHTML = `
+  <div class="card no-print">
+    <div class="row">
+      <div style="flex:2"><label>검색 (점포명·ID·점주·주소)</label><input id="f_q" value="${esc(F.q)}"></div>
+      <div><label>지역</label><select id="f_region">${opt(REGIONS, F.region)}</select></div>
+      <div><label>상태</label><select id="f_status">${opt(STATUSES, F.status)}</select></div>
+      <div><label>공개구분</label><select id="f_disclosure">${opt(DISCLOSURES, F.disclosure)}</select></div>
+      <div><label>영업일수 기준일</label><input id="f_ref" type="date" value="${F.ref}"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div><label>계약연도 (부터)</label><input id="f_cFrom" placeholder="예: 2010" value="${F.cFrom}"></div>
+      <div><label>계약연도 (까지)</label><input id="f_cTo" value="${F.cTo}"></div>
+      <div><label>면적 ㎡ (이상)</label><input id="f_aMin" type="number" value="${F.aMin}"></div>
+      <div><label>면적 ㎡ (이하)</label><input id="f_aMax" type="number" value="${F.aMax}"></div>
+      <div><label>영업기간 년 (이상)</label><input id="f_yMin" type="number" value="${F.yMin}"></div>
+      <div><label>영업기간 년 (이하)</label><input id="f_yMax" type="number" value="${F.yMax}"></div>
+      <div style="flex:0 0 auto"><button id="f_reset" class="btn">초기화</button></div>
+    </div>
+  </div>
+  <div class="row no-print" style="margin-bottom:12px">
+    <div style="flex:0 0 auto"><button id="newStore" class="btn primary">+ 신규 점포 등록</button></div>
+    <div style="flex:1"></div>
+    <div style="flex:0 0 auto"><button id="xls" class="btn">엑셀 다운로드</button> <button class="btn" onclick="window.print()">인쇄</button></div>
+  </div>
+  <div id="listBody"></div>`;
+  const bind = (id, k) => $('#' + id).addEventListener('input', e => { F[k] = e.target.value; renderListBody(); });
+  [['f_q', 'q'], ['f_region', 'region'], ['f_status', 'status'], ['f_disclosure', 'disclosure'], ['f_cFrom', 'cFrom'], ['f_cTo', 'cTo'],
+    ['f_aMin', 'aMin'], ['f_aMax', 'aMax'], ['f_yMin', 'yMin'], ['f_yMax', 'yMax']].forEach(([i, k]) => bind(i, k));
+  $('#f_ref').addEventListener('change', e => { F.ref = toYMD(e.target.value) || today(); renderListBody(); });
+  $('#f_reset').addEventListener('click', () => { Object.assign(F, { q: '', region: '', status: '', disclosure: '', cFrom: '', cTo: '', aMin: '', aMax: '', yMin: '', yMax: '' }); renderList(); });
+  $('#newStore').addEventListener('click', newStoreForm);
+  $('#xls').addEventListener('click', exportList);
+  renderListBody();
+}
+
+function renderListBody() {
+  const el = $('#listBody'); if (!el) return;
+  const rows = filtered();
+  const op = rows.filter(r => r.days !== null);
+  const pub = op.filter(r => r.disclosure === '공개');
+  const avg = pub.length ? pub.reduce((a, r) => a + r.days, 0) / pub.length : 0;
+  el.innerHTML = `
+  <div class="stats">
+    <div class="stat"><b>${rows.length}</b><span>조회 점포</span></div>
+    <div class="stat"><b>${op.length}</b><span>기준일 영업 중</span></div>
+    <div class="stat"><b>${pub.length}</b><span>정보공개 대상</span></div>
+    <div class="stat"><b>${fmt(Math.round(avg * 10) / 10)}일</b><span>공개 대상 평균 영업일수 (약 ${Math.floor(avg / 30.4)}개월)</span></div>
+    <div class="stat"><b>${rows.filter(r => r.status === '휴점').length}</b><span>휴점</span></div>
+    <div class="stat"><b>${rows.filter(r => r.status === '폐점').length}</b><span>폐점</span></div>
+  </div>
+  <p class="hint">기준일 ${F.ref} · 영업일수 = 영업기산일부터 기준일까지 (휴점 '차감' 기간 제외, 기준일 이전 폐점 점포는 공란)</p>
+  <div class="tbl-wrap"><table><thead><tr>${COLS.map(([k, l, c]) => `<th class="${c || ''}" data-sort="${k}">${l}${F.sort === k ? (F.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(r => `<tr class="click" data-id="${esc(r.id)}">
+    <td>${esc(r.id)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.region)}</td><td>${esc(r.currentOwner)}</td>
+    <td><span class="badge b-${esc(r.status)}">${esc(r.status)}</span></td>
+    <td>${r.disclosure === '공개' ? '공개' : `<span class="badge b-제외">${esc(r.disclosure)}</span>`}</td>
+    <td>${esc(r.firstContractDate)}</td><td>${esc(r.baseDate)}</td><td class="num">${fmt(r.days)}</td>
+    <td class="num">${r.area ?? ''}</td><td class="num">${r.py ?? ''}</td><td>${esc(r.closeDate)}</td></tr>`).join('')}</tbody></table></div>`;
+  el.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+    const k = th.dataset.sort; F.dir = F.sort === k ? -F.dir : 1; F.sort = k; renderListBody();
+  }));
+  el.querySelectorAll('tr[data-id]').forEach(tr => tr.addEventListener('click', () => { location.hash = '#/store/' + encodeURIComponent(tr.dataset.id); }));
+}
+
+function exportList() {
+  const rows = filtered().map(r => ({
+    점포ID: r.id, 점포명: r.name, 지역: r.region, 주소: r.address, 현점주: r.currentOwner, 사업자명의: r.bizName, 상태: r.status,
+    공개구분: r.disclosure, 제외사유: r.excludeReason, 최초계약일: r.firstContractDate, 영업기산일: r.baseDate, [`영업일수(${F.ref})`]: r.days,
+    '면적(㎡)': r.area, 평: r.py, 면적근거: r.areaSource, 오픈일: r.openDate, 폐점일: r.closeDate, 비고: r.note
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), '점포');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.tenures.map(t => ({ 차수ID: t.id, 점포ID: t.storeId, 차수: t.seq, 계약점주: t.owner, 사업자명의: t.bizName, 시작일: t.startDate, 종료일: t.endDate, 시작사유: t.startReason, 종료사유: t.endReason, 비고: t.note }))), '운영차수');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.events.slice().sort((a, b) => (a.storeId + a.date).localeCompare(b.storeId + b.date)).map(e => ({ 점포ID: e.storeId, 일자: e.date, 유형: e.type, 변경전: e.before, 변경후: e.after, 금액: e.amount, 비고: e.note }))), '변경이력');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.suspensions.map(s => ({ 점포ID: s.storeId, 휴점시작: s.start, 재개점일: s.end, 사유: s.reason, 처리방식: s.mode }))), '휴점이력');
+  XLSX.writeFile(wb, `가맹점목록_${today()}.xlsx`);
+}
+
+/* ---------- 신규 점포 ---------- */
+function newStoreForm() {
+  const spec = [['id', '점포ID (매장코드)', 'text', { required: true, hint: 'POS 코드가 없으면 TMP-002 등 임시코드' }], ['name', '점포명', 'text', { required: true }],
+    ['owner', '계약점주', 'text', { required: true }], ['bizName', '사업자명의 (다를 때만)'], ['bizNo', '사업자번호'],
+    ['contractDate', '가맹계약일', 'date', { required: true }], ['openDate', '오픈일 (내부)', 'date'],
+    ['address', '주소', 'text', { full: true }], ['region', '지역', 'select', { items: REGIONS, blank: true, hint: '비우면 주소에서 자동' }],
+    ['area', '면적(㎡)', 'number'], ['areaSource', '면적근거', 'select', { items: ['영업신고증', '계약서', '추정'], blank: true }],
+    ['fee', '가맹비(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['feeNote', '가맹금 비고'],
+    ['disclosure', '공개구분', 'select', { items: DISCLOSURES }], ['excludeReason', '제외사유'], ['note', '비고', 'textarea', { full: true }]];
+  openModal(formHtml('신규 점포 등록', spec));
+  bindForm(spec, async f => {
+    if (!f.region) f.region = sidoFromAddress(f.address);
+    if (f.disclosure !== '공개' && !f.excludeReason) throw new Error('정보공개서 제외 시 사유를 입력하세요');
+    await A.createStore(f);
+    location.hash = '#/store/' + encodeURIComponent(f.id);
+  });
+}
+
+/* ---------- 점포 상세 ---------- */
+function renderStore(id) {
+  const s = state.stores.find(x => x.id === id);
+  if (!s) { view.innerHTML = `<div class="card">점포를 찾을 수 없습니다. <a href="#/list">목록으로</a></div>`; return; }
+  const ref = F.ref;
+  const days = businessDays(s, state.suspensions, ref);
+  const tens = state.tenures.filter(t => t.storeId === id).sort((a, b) => a.seq - b.seq);
+  const sus = state.suspensions.filter(x => x.storeId === id).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+  const evs = state.events.filter(x => x.storeId === id).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const cl = s.closure || {};
+  view.innerHTML = `
+  <div class="row no-print" style="margin-bottom:12px">
+    <div style="flex:0 0 auto"><a class="btn" href="#/list">← 목록</a></div><div></div>
+    <div style="flex:0 0 auto" class="tabs">
+      <button class="btn" id="bEdit">기본정보 수정</button><button class="btn" id="bOwner">명의변경</button>
+      <button class="btn" id="bSusp">휴점 등록</button><button class="btn danger" id="bClose">폐점 처리</button>
+      <button class="btn" id="bRename">점포ID 변경</button><button class="btn" onclick="window.print()">인쇄</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>${esc(s.name)} <span class="muted">(${esc(s.id)})</span> <span class="badge b-${esc(s.status)}">${esc(s.status)}</span>
+      ${s.disclosure !== '공개' ? `<span class="badge b-제외">${esc(s.disclosure)}</span>` : ''}</h2>
+    <dl class="kv">
+      <dt>현 점주</dt><dd>${esc(s.currentOwner)} ${s.bizName ? `<span class="muted">(사업자명의: ${esc(s.bizName)})</span>` : ''}</dd>
+      <dt>사업자번호</dt><dd>${esc(s.bizNo)}</dd>
+      <dt>주소 / 지역</dt><dd>${esc(s.address)} / ${esc(s.region)}</dd>
+      <dt>면적</dt><dd>${s.area ?? '-'}㎡ (${pyeong(s.area) ?? '-'}평) <span class="muted">${esc(s.areaSource)}</span></dd>
+      <dt>최초계약일</dt><dd>${esc(s.firstContractDate)}</dd>
+      <dt>영업기산일</dt><dd>${esc(s.baseDate)} <span class="muted">${esc(s.baseDateNote)}</span></dd>
+      <dt>영업일수</dt><dd><b>${days === null ? '-' : fmt(days) + '일'}</b> <span class="muted">(기준일 ${ref})</span></dd>
+      <dt>오픈일(내부)</dt><dd>${esc(s.openDate)}</dd>
+      <dt>폐점일</dt><dd>${esc(s.closeDate)}</dd>
+      ${s.disclosure !== '공개' ? `<dt>제외사유</dt><dd>${esc(s.excludeReason)}</dd>` : ''}
+      <dt>비고</dt><dd>${esc(s.note)}</dd>
+    </dl>
+  </div>
+  ${s.closeDate ? `<div class="card"><h2>폐점 정산</h2><dl class="kv">
+    <dt>최종거래일</dt><dd>${esc(cl.lastDealDate)}</dd><dt>최종 미수금</dt><dd>${fmt(cl.unpaid)}</dd>
+    <dt>보증금</dt><dd>${fmt(cl.deposit)}</dd><dt>상계금액</dt><dd>${fmt(cl.offsetAmount)}</dd>
+    <dt>반환금액 / 반환일</dt><dd>${fmt(cl.returnAmount)} / ${esc(cl.returnDate)}</dd>
+    <dt>잔여 미수금</dt><dd><b>${fmt(cl.unpaidRemain)}</b></dd><dt>위약금</dt><dd>${fmt(cl.penalty)}</dd>
+    <dt>폐점사유</dt><dd>${esc(cl.reason)}</dd><dt>비고</dt><dd>${esc(cl.note)}</dd></dl></div>` : ''}
+  <div class="card"><h2>운영차수 (점주 이력)</h2><div class="tbl-wrap"><table><thead><tr><th>차수</th><th>계약점주</th><th>사업자명의</th><th>시작일</th><th>종료일</th><th>시작사유</th><th>종료사유</th><th>비고</th><th class="no-print"></th></tr></thead>
+    <tbody>${tens.map(t => `<tr><td>${t.seq}</td><td><b>${esc(t.owner)}</b></td><td>${esc(t.bizName)}</td><td>${esc(t.startDate)}</td><td>${esc(t.endDate)}</td><td>${esc(t.startReason)}</td><td>${esc(t.endReason)}</td><td>${esc(t.note)}</td>
+      <td class="no-print"><button class="btn small" data-edit-t="${esc(t.id)}">수정</button></td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h2>휴점이력</h2>${sus.length ? `<div class="tbl-wrap"><table><thead><tr><th>휴점시작</th><th>재개점일</th><th>사유</th><th>처리방식</th><th class="no-print"></th></tr></thead>
+    <tbody>${sus.map(x => `<tr><td>${esc(x.start)}</td><td>${esc(x.end) || '<span class="badge b-휴점">휴점 중</span>'}</td><td>${esc(x.reason)}</td><td>${esc(x.mode)}</td>
+      <td class="no-print">${x.end ? '' : `<button class="btn small" data-reopen="${esc(x.id)}">재개점</button> `}<button class="btn small danger" data-del-s="${esc(x.id)}">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">휴점 기록 없음</p>'}</div>
+  <div class="card"><h2>변경이력</h2><div class="tbl-wrap"><table><thead><tr><th>일자</th><th>유형</th><th>변경 전</th><th>변경 후</th><th class="num">금액</th><th>비고</th><th class="no-print"></th></tr></thead>
+    <tbody>${evs.map(e => `<tr><td>${esc(e.date)}</td><td>${esc(e.type)}</td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td class="num">${fmt(e.amount)}</td><td style="white-space:normal">${esc(e.note)}</td>
+      <td class="no-print"><button class="btn small danger" data-del-e="${esc(e.id)}">삭제</button></td></tr>`).join('')}</tbody></table></div></div>`;
+
+  $('#bEdit').onclick = () => editStoreForm(s);
+  $('#bOwner').onclick = () => {
+    const spec = [['date', '변경일 (새 점주 적용일)', 'date', { required: true }], ['owner', '새 계약점주', 'text', { required: true }], ['bizName', '사업자명의 (다를 때만)'], ['bizNo', '사업자번호'],
+      ['reason', '변경 유형', 'select', { items: ['명의변경', '양도양수', '상속'] }], ['fee', '가맹비(원)', 'number'], ['deposit', '보증금(원)', 'number'],
+      ['depositHandling', '보증금 처리', 'select', { items: ['승계', '신규납부', '면제'], blank: true }], ['note', '비고', 'textarea', { full: true }]];
+    openModal(formHtml(`명의변경 — ${esc(s.name)}`, spec)); bindForm(spec, f => A.changeOwner(id, f));
+  };
+  $('#bSusp').onclick = () => {
+    const spec = [['start', '휴점 시작일', 'date', { required: true }], ['end', '재개점일 (모르면 비움)', 'date'], ['reason', '사유', 'text', { full: true }],
+      ['mode', '처리방식', 'select', { items: SUSPEND_MODES, hint: '차감: 휴점일수를 영업일수에서 뺌 / 기산일 재설정: 재개점일부터 영업일수 다시 계산' }]];
+    openModal(formHtml(`휴점 등록 — ${esc(s.name)}`, spec)); bindForm(spec, f => A.addSuspension(id, f));
+  };
+  $('#bClose').onclick = () => {
+    const spec = [['date', '폐점일 (영업 종료일)', 'date', { required: true }], ['endType', '종료 구분', 'select', { items: ['폐점', '계약종료', '계약해지'] }],
+      ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['offsetAmount', '상계금액(원)', 'number'],
+      ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
+      ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
+    openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate })); bindForm(spec, f => A.closeStore(id, f, today()));
+  };
+  $('#bRename').onclick = () => {
+    const spec = [['newId', '새 점포ID (POS 매장코드)', 'text', { required: true }]];
+    openModal(formHtml(`점포ID 변경 — ${esc(s.id)}`, spec, {}, '변경'));
+    bindForm(spec, async f => { await A.renameStoreId(id, f.newId); location.hash = '#/store/' + encodeURIComponent(f.newId); });
+  };
+  view.querySelectorAll('[data-edit-t]').forEach(b => b.onclick = () => {
+    const t = tens.find(x => x.id === b.dataset.editT);
+    const spec = [['owner', '계약점주'], ['bizName', '사업자명의'], ['bizNo', '사업자번호'], ['startDate', '시작일', 'date'], ['endDate', '종료일', 'date'],
+      ['startReason', '시작사유', 'select', { items: ['신규', '명의변경', '양도양수', '상속'] }], ['endReason', '종료사유', 'select', { items: ['명의변경', '양도양수', '상속', '폐점', '계약종료', '계약해지'], blank: true }],
+      ['note', '비고', 'textarea', { full: true }]];
+    openModal(formHtml(`운영차수 수정 — ${t.seq}차`, spec, t)); bindForm(spec, f => A.updateRecord('tenures', t.id, f));
+  });
+  view.querySelectorAll('[data-reopen]').forEach(b => b.onclick = () => {
+    const x = sus.find(y => y.id === b.dataset.reopen);
+    const spec = [['end', '재개점일', 'date', { required: true }]];
+    openModal(formHtml('재개점 처리', spec)); bindForm(spec, f => A.endSuspension(x, f.end));
+  });
+  view.querySelectorAll('[data-del-s]').forEach(b => b.onclick = async () => { if (confirm('이 휴점 기록을 삭제할까요? (변경 기록에는 남습니다)')) { await A.deleteRecord('suspensions', b.dataset.delS); toast('삭제되었습니다'); } });
+  view.querySelectorAll('[data-del-e]').forEach(b => b.onclick = async () => { if (confirm('이 변경이력을 삭제할까요? (변경 기록에는 남습니다)')) { await A.deleteRecord('events', b.dataset.delE); toast('삭제되었습니다'); } });
+}
+
+function editStoreForm(s) {
+  const spec = [['name', '점포명', 'text', { required: true }], ['address', '주소', 'text', { full: true }], ['region', '지역', 'select', { items: REGIONS, blank: true }],
+    ['area', '면적(㎡)', 'number'], ['areaSource', '면적근거', 'select', { items: ['2025 정보공개서 목록', '영업신고증', '계약서', '추정', '변동관리 입력값'], blank: true }],
+    ['firstContractDate', '최초계약일', 'date'], ['baseDate', '영업기산일', 'date', { hint: '보통 계약일. 휴점 후 재설정 시 자동 변경' }], ['baseDateNote', '기산일 근거'],
+    ['openDate', '오픈일(내부)', 'date'], ['status', '상태', 'select', { items: STATUSES }], ['storeType', '점포구분', 'select', { items: ['가맹점', '직영점'] }],
+    ['disclosure', '공개구분', 'select', { items: DISCLOSURES }], ['excludeReason', '제외사유'], ['bizNo', '사업자번호'], ['_changeDate', '변경 적용일 (면적·상호·주소 변경 시)', 'date'],
+    ['note', '비고', 'textarea', { full: true }]];
+  openModal(formHtml(`기본정보 수정 — ${esc(s.name)}`, spec, s));
+  bindForm(spec, f => {
+    if (f.disclosure !== '공개' && !f.excludeReason) throw new Error('정보공개서 제외 시 사유를 입력하세요');
+    if (!f._changeDate) delete f._changeDate;
+    return A.updateStore(s.id, f);
+  });
+}
+
+/* ---------- 엑셀 업로드 (초기 데이터) ---------- */
+function renderImport() {
+  view.innerHTML = `<div class="card"><h2>엑셀 업로드 (초기 데이터)</h2>
+    <p class="hint">"가맹점마스터_초기데이터.xlsx" 형식(시트: 점포 / 운영차수 / 변경이력 / 휴점이력)을 올립니다.<br>
+    <b>이미 등록된 점포ID·차수ID는 건너뜁니다</b> (기존 데이터를 덮어쓰지 않음). 변경이력·휴점이력은 점포가 처음 등록될 때만 함께 올라갑니다.</p>
+    <input type="file" id="file" accept=".xlsx,.xls" style="max-width:420px">
+    <div id="preview" style="margin-top:14px"></div></div>`;
+  $('#file').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: false });
+    const sh = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '', raw: true }) : [];
+    const exist = new Set(state.stores.map(s => s.id));
+    const stores = sh('점포').filter(r => r['점포ID']).map(r => ({
+      id: String(r['점포ID']).trim(), name: r['점포명'], region: r['지역'] || sidoFromAddress(r['주소']), address: r['주소'], area: toNum(r['면적']),
+      areaSource: r['면적근거'] === '입력 필요' ? '' : r['면적근거'], firstContractDate: toYMD(r['최초계약일']), baseDate: toYMD(r['영업기산일']),
+      baseDateNote: r['기산일근거'] === '입력 필요' ? '' : r['기산일근거'], openDate: toYMD(r['오픈일']), closeDate: toYMD(r['폐점일']),
+      status: r['상태'] || '영업', storeType: r['점포구분'] || '가맹점', disclosure: r['공개구분'] || '공개', excludeReason: r['제외사유'],
+      currentOwner: r['현점주'], bizName: r['사업자명의'], bizNo: '', note: r['비고']
+    }));
+    const newIds = new Set(stores.filter(s => !exist.has(s.id)).map(s => s.id));
+    const tenures = sh('운영차수').filter(r => r['점포ID']).map(r => ({
+      id: String(r['차수ID']), storeId: String(r['점포ID']), seq: Number(r['차수']), owner: r['계약점주'], bizName: r['사업자명의'],
+      startDate: toYMD(r['시작일']), endDate: toYMD(r['종료일']), startReason: r['시작사유'], endReason: r['종료사유'], note: ''
+    }));
+    const events = sh('변경이력').filter(r => r['점포ID'] && newIds.has(String(r['점포ID']))).map(r => ({
+      id: 'imp-' + r['이력ID'], storeId: String(r['점포ID']), date: toYMD(r['일자']), type: r['유형'], before: String(r['변경전'] ?? ''), after: String(r['변경후'] ?? ''),
+      amount: toNum(r['금액_원문']), note: [r['비고'], r['금액_원문'] && toNum(r['금액_원문']) === null ? `금액: ${r['금액_원문']}` : ''].filter(Boolean).join(' / '), source: r['출처']
+    }));
+    const susp = sh('휴점이력').filter(r => r['점포ID'] && newIds.has(String(r['점포ID']))).map((r, i) => ({
+      id: `imp-s-${r['점포ID']}-${i}`, storeId: String(r['점포ID']), start: toYMD(r['휴점시작']), end: toYMD(r['재개점일']), reason: r['사유'], mode: r['처리방식']
+    }));
+    $('#preview').innerHTML = `<div class="stats">
+      <div class="stat"><b>${stores.length}</b><span>점포 (신규 ${newIds.size})</span></div>
+      <div class="stat"><b>${tenures.length}</b><span>운영차수</span></div>
+      <div class="stat"><b>${events.length}</b><span>변경이력</span></div>
+      <div class="stat"><b>${susp.length}</b><span>휴점이력</span></div></div>
+      <button id="doImport" class="btn primary">업로드 실행</button> <span id="prog" class="muted"></span>`;
+    $('#doImport').onclick = async () => {
+      $('#doImport').disabled = true;
+      try {
+        const r1 = await bulkCreate('stores', stores, (a, b) => $('#prog').textContent = `점포 ${a}/${b}`);
+        const r2 = await bulkCreate('tenures', tenures, (a, b) => $('#prog').textContent = `운영차수 ${a}/${b}`);
+        const r3 = await bulkCreate('events', events);
+        const r4 = await bulkCreate('suspensions', susp);
+        $('#prog').textContent = `완료 — 점포 ${r1.added}건 추가(${r1.skipped}건 건너뜀), 운영차수 ${r2.added}건, 변경이력 ${r3.added}건, 휴점이력 ${r4.added}건`;
+        toast('업로드 완료');
+      } catch (err) { console.error(err); $('#prog').textContent = '오류: ' + err.message; $('#doImport').disabled = false; }
+    };
+  });
+}
+
+/* ---------- 변경 기록 ---------- */
+async function renderAudit() {
+  view.innerHTML = `<div class="card"><h2>변경 기록 (최근 100건)</h2><p class="hint">모든 저장·삭제가 자동 기록되며, 이 기록은 수정·삭제할 수 없습니다.</p><div id="aud">불러오는 중…</div></div>`;
+  try {
+    const list = await recentAudit(100);
+    const short = j => { if (!j) return ''; try { const o = JSON.parse(j); return Object.entries(o).filter(([k]) => !['createdAt', 'updatedAt'].includes(k)).slice(0, 6).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : v}`).join(', '); } catch { return ''; } };
+    $('#aud').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>일시</th><th>작업</th><th>구분</th><th>대상</th><th>사유</th><th>변경 후 (요약)</th></tr></thead><tbody>
+      ${list.map(a => `<tr><td>${a.at?.toDate ? a.at.toDate().toLocaleString('ko-KR') : ''}</td><td>${esc(a.action)}</td><td>${esc(a.col)}</td><td>${esc(a.docId)}</td><td>${esc(a.reason)}${a.count ? ` (${a.count}건)` : ''}</td>
+      <td style="white-space:normal;max-width:520px" class="hint">${esc(short(a.after))}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (err) { $('#aud').textContent = '불러오기 실패: ' + err.message; }
+}

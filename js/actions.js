@@ -1,0 +1,109 @@
+// 업무 동작: 화면 입력 → 점포/운영차수/변경이력/휴점이력 동시 갱신
+import { state, commit } from './db.js';
+import { addDays, seqId } from './util.js';
+
+const tenuresOf = id => state.tenures.filter(t => t.storeId === id).sort((a, b) => a.seq - b.seq);
+const lastTenure = id => { const l = tenuresOf(id); return l[l.length - 1] || null; };
+const ev = (storeId, date, type, before = '', after = '', note = '', amount = null) =>
+  ({ col: 'events', data: { storeId, date, type, before, after, note, amount, source: '통합관리' } });
+
+// 신규 점포 등록
+export async function createStore(f) {
+  if (!f.id) throw new Error('점포ID(매장코드)를 입력하세요');
+  if (state.stores.some(s => s.id === f.id)) throw new Error('이미 있는 점포ID입니다');
+  const store = {
+    name: f.name, region: f.region, address: f.address, area: f.area ?? null, areaSource: f.areaSource || '',
+    firstContractDate: f.contractDate, baseDate: f.contractDate, baseDateNote: '가맹계약일',
+    openDate: f.openDate || '', closeDate: '', status: f.openDate && f.openDate > f.contractDate ? '오픈예정' : '영업',
+    storeType: '가맹점', disclosure: f.disclosure || '공개', excludeReason: f.excludeReason || '',
+    currentOwner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '', note: f.note || ''
+  };
+  const ops = [
+    { col: 'stores', id: f.id, data: store },
+    { col: 'tenures', id: seqId(f.id, 1), data: { storeId: f.id, seq: 1, owner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '', startDate: f.contractDate, endDate: '', startReason: '신규', endReason: '', fee: f.fee ?? null, deposit: f.deposit ?? null, depositHandling: '신규납부', note: f.feeNote || '' } },
+    ev(f.id, f.contractDate, '신규계약', '', f.owner, f.feeNote || '', f.fee ?? null)
+  ];
+  if (f.openDate) ops.push(ev(f.id, f.openDate, '오픈(내부)'));
+  await commit(ops, '신규 점포 등록');
+}
+
+// 명의변경: 이전 차수 종료(변경일 전날) + 새 차수 생성
+export async function changeOwner(storeId, f) {
+  const prev = lastTenure(storeId);
+  const seq = (prev?.seq || 0) + 1;
+  const ops = [];
+  if (prev) ops.push({ col: 'tenures', id: prev.id, data: { endDate: addDays(f.date, -1), endReason: '명의변경' } });
+  ops.push({ col: 'tenures', id: seqId(storeId, seq), data: { storeId, seq, owner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '', startDate: f.date, endDate: '', startReason: f.reason || '명의변경', endReason: '', fee: f.fee ?? null, deposit: f.deposit ?? null, depositHandling: f.depositHandling || '', note: f.note || '' } });
+  ops.push({ col: 'stores', id: storeId, data: { currentOwner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '' } });
+  ops.push(ev(storeId, f.date, '명의변경', prev?.owner || '', f.owner, f.note || '', f.fee ?? null));
+  await commit(ops, '명의변경');
+}
+
+// 휴점 등록. 재개점일이 있고 '기산일 재설정'이면 영업기산일을 재개점일로 변경
+export async function addSuspension(storeId, f) {
+  const store = state.stores.find(s => s.id === storeId);
+  const ops = [{ col: 'suspensions', data: { storeId, start: f.start, end: f.end || '', reason: f.reason || '', mode: f.mode } },
+    ev(storeId, f.start, '휴점', '', '', `${f.reason || ''} / ${f.mode}`)];
+  const sdata = {};
+  if (f.end) {
+    ops.push(ev(storeId, f.end, '재개점'));
+    if (f.mode === '기산일 재설정') { sdata.baseDate = f.end; sdata.baseDateNote = `휴점 후 재개점일로 재설정 (이전: ${store.baseDate || '-'})`; }
+  } else sdata.status = '휴점';
+  if (store.status === '휴점' && f.end) sdata.status = '영업';
+  if (Object.keys(sdata).length) ops.push({ col: 'stores', id: storeId, data: sdata });
+  await commit(ops, '휴점 등록');
+}
+
+// 휴점 종료(재개점) 처리
+export async function endSuspension(susp, endDate) {
+  const store = state.stores.find(s => s.id === susp.storeId);
+  const sdata = { status: '영업' };
+  if (susp.mode === '기산일 재설정') { sdata.baseDate = endDate; sdata.baseDateNote = `휴점 후 재개점일로 재설정 (이전: ${store.baseDate || '-'})`; }
+  await commit([
+    { col: 'suspensions', id: susp.id, data: { end: endDate } },
+    { col: 'stores', id: susp.storeId, data: sdata },
+    ev(susp.storeId, endDate, '재개점')
+  ], '재개점');
+}
+
+// 폐점 (예정일이 미래면 '폐점예정')
+export async function closeStore(storeId, f, todayYmd) {
+  const prev = lastTenure(storeId);
+  const future = f.date > todayYmd;
+  const closure = { lastDealDate: f.lastDealDate || '', unpaid: f.unpaid ?? null, deposit: f.deposit ?? null,
+    offsetAmount: f.offsetAmount ?? null, returnAmount: f.returnAmount ?? null, returnDate: f.returnDate || '',
+    unpaidRemain: f.unpaidRemain ?? null, penalty: f.penalty ?? null, reason: f.reason || '', note: f.note || '' };
+  const ops = [{ col: 'stores', id: storeId, data: { closeDate: f.date, status: future ? '폐점예정' : '폐점', closure } }];
+  if (prev && !prev.endDate) ops.push({ col: 'tenures', id: prev.id, data: { endDate: f.date, endReason: f.endType || '폐점' } });
+  ops.push(ev(storeId, f.date, future ? '폐점예정' : '폐점', prev?.owner || '', '', f.note || ''));
+  await commit(ops, '폐점');
+}
+
+// 기본정보 수정: 면적·상호·주소 변경은 변경이력 자동 생성
+export async function updateStore(storeId, patch) {
+  const s = state.stores.find(x => x.id === storeId);
+  const ops = [{ col: 'stores', id: storeId, data: patch }];
+  const d = patch._changeDate || new Date().toISOString().slice(0, 10);
+  delete patch._changeDate;
+  if ('area' in patch && patch.area !== s.area) ops.push(ev(storeId, d, '면적변경', s.area ?? '', patch.area ?? ''));
+  if ('name' in patch && patch.name !== s.name) ops.push(ev(storeId, d, '상호변경', s.name, patch.name));
+  if ('address' in patch && patch.address !== s.address) ops.push(ev(storeId, d, '주소변경', s.address, patch.address));
+  await commit(ops, '기본정보 수정');
+}
+
+// 점포ID 변경 (임시코드 → POS 코드). 관련 문서 모두 새 ID로 이전
+export async function renameStoreId(oldId, newId) {
+  if (!newId || state.stores.some(s => s.id === newId)) throw new Error('새 점포ID가 비었거나 이미 있습니다');
+  const s = state.stores.find(x => x.id === oldId);
+  const ops = [{ col: 'stores', id: newId, data: { ...s, id: undefined } }, { col: 'stores', id: oldId, del: true }];
+  for (const t of tenuresOf(oldId)) {
+    ops.push({ col: 'tenures', id: seqId(newId, t.seq), data: { ...t, id: undefined, storeId: newId } }, { col: 'tenures', id: t.id, del: true });
+  }
+  for (const e of state.events.filter(x => x.storeId === oldId)) ops.push({ col: 'events', id: e.id, data: { storeId: newId } });
+  for (const x of state.suspensions.filter(x => x.storeId === oldId)) ops.push({ col: 'suspensions', id: x.id, data: { storeId: newId } });
+  ops.push(ev(newId, new Date().toISOString().slice(0, 10), '코드변경', oldId, newId));
+  await commit(ops, '점포ID 변경');
+}
+
+export async function deleteRecord(col, id) { await commit([{ col, id, del: true }], '기록 삭제'); }
+export async function updateRecord(col, id, data) { await commit([{ col, id, data }], '기록 수정'); }
