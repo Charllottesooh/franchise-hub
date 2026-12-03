@@ -1,7 +1,7 @@
 import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, recentAudit } from './db.js';
 import * as A from './actions.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
-  toNum, fmt, pyeong, esc, seqId } from './util.js';
+  toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -29,7 +29,7 @@ function formHtml(title, spec, values = {}, submitLabel = '저장') {
 }
 function readForm(spec) {
   const fd = new FormData($('#mform')); const o = {};
-  for (const [k, , type] of spec) { const v = (fd.get(k) ?? '').toString().trim(); o[k] = type === 'number' ? toNum(v) : type === 'date' ? toYMD(v) : v; }
+  for (const [k, , type] of spec) { const v = (fd.get(k) ?? '').toString().trim(); o[k] = type === 'number' ? (k === 'area' ? r2(toNum(v)) : toNum(v)) : type === 'date' ? toYMD(v) : v; }
   return o;
 }
 function bindForm(spec, handler) {
@@ -169,7 +169,7 @@ function renderListBody() {
     <td><span class="badge b-${esc(r.status)}">${esc(r.status)}</span></td>
     <td>${r.disclosure === '공개' ? '공개' : `<span class="badge b-제외">${esc(r.disclosure)}</span>`}</td>
     <td>${esc(r.firstContractDate)}</td><td>${esc(r.baseDate)}</td><td class="num">${fmt(r.days)}</td>
-    <td class="num">${r.area ?? ''}</td><td class="num">${r.py ?? ''}</td><td>${esc(r.closeDate)}</td></tr>`).join('')}</tbody></table></div>`;
+    <td class="num">${fmtArea(r.area)}</td><td class="num">${r.py ?? ''}</td><td>${esc(r.closeDate)}</td></tr>`).join('')}</tbody></table></div>`;
   el.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
     const k = th.dataset.sort; F.dir = F.sort === k ? -F.dir : 1; F.sort = k; renderListBody();
   }));
@@ -180,7 +180,7 @@ function exportList() {
   const rows = filtered().map(r => ({
     점포ID: r.id, 점포명: r.name, 지역: r.region, 주소: r.address, 현점주: r.currentOwner, 사업자명의: r.bizName, 상태: r.status,
     공개구분: r.disclosure, 제외사유: r.excludeReason, 최초계약일: r.firstContractDate, 영업기산일: r.baseDate, [`영업일수(${F.ref})`]: r.days,
-    '면적(㎡)': r.area, 평: r.py, 면적근거: r.areaSource, 오픈일: r.openDate, 폐점일: r.closeDate, 비고: r.note
+    '면적(㎡)': r2(r.area), 평: r.py, 면적근거: r.areaSource, 오픈일: r.openDate, 폐점일: r.closeDate, 비고: r.note
   }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), '점포');
@@ -234,7 +234,7 @@ function renderStore(id) {
       <dt>현 점주</dt><dd>${esc(s.currentOwner)} ${s.bizName ? `<span class="muted">(사업자명의: ${esc(s.bizName)})</span>` : ''}</dd>
       <dt>사업자번호</dt><dd>${esc(s.bizNo)}</dd>
       <dt>주소 / 지역</dt><dd>${esc(s.address)} / ${esc(s.region)}</dd>
-      <dt>면적</dt><dd>${s.area ?? '-'}㎡ (${pyeong(s.area) ?? '-'}평) <span class="muted">${esc(s.areaSource)}</span></dd>
+      <dt>면적</dt><dd>${fmtArea(s.area) || '-'}㎡ (${pyeong(s.area) ?? '-'}평) <span class="muted">${esc(s.areaSource)}</span></dd>
       <dt>최초계약일</dt><dd>${esc(s.firstContractDate)}</dd>
       <dt>영업기산일</dt><dd>${esc(s.baseDate)} <span class="muted">${esc(s.baseDateNote)}</span></dd>
       <dt>영업일수</dt><dd><b>${days === null ? '-' : fmt(days) + '일'}</b> <span class="muted">(기준일 ${ref})</span></dd>
@@ -328,7 +328,7 @@ function renderImport() {
     const sh = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '', raw: true }) : [];
     const exist = new Set(state.stores.map(s => s.id));
     const stores = sh('점포').filter(r => r['점포ID']).map(r => ({
-      id: String(r['점포ID']).trim(), name: r['점포명'], region: r['지역'] || sidoFromAddress(r['주소']), address: r['주소'], area: toNum(r['면적']),
+      id: String(r['점포ID']).trim(), name: r['점포명'], region: r['지역'] || sidoFromAddress(r['주소']), address: r['주소'], area: r2(toNum(r['면적'])),
       areaSource: r['면적근거'] === '입력 필요' ? '' : r['면적근거'], firstContractDate: toYMD(r['최초계약일']), baseDate: toYMD(r['영업기산일']),
       baseDateNote: r['기산일근거'] === '입력 필요' ? '' : r['기산일근거'], openDate: toYMD(r['오픈일']), closeDate: toYMD(r['폐점일']),
       status: r['상태'] || '영업', storeType: r['점포구분'] || '가맹점', disclosure: r['공개구분'] || '공개', excludeReason: r['제외사유'],

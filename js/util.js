@@ -71,5 +71,7 @@ export const toNum = v => {
 };
 export const fmt = n => (n === null || n === undefined || n === '') ? '' : Number(n).toLocaleString('ko-KR');
 export const pyeong = m2 => (m2 ? Math.round(m2 / 3.3058 * 10) / 10 : null);
+export const r2 = v => (v === null || v === undefined || v === '' || isNaN(v)) ? null : Math.round(Number(v) * 100) / 100;
+export const fmtArea = v => { const x = r2(v); return x === null ? '' : x.toFixed(2); };
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const seqId = (storeId, seq) => `${storeId}-${String(seq).padStart(2, '0')}`;

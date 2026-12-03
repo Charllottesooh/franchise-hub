@@ -41,10 +41,10 @@ main{padding:20px;max-width:1500px;margin:0 auto}
 
 table{width:100%;border-collapse:collapse;background:#fff}
 th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
-th{background:#fafafb;font-weight:600;font-size:12px;color:var(--mu);position:sticky;top:56px;cursor:pointer}
+th{background:#fafafb;font-weight:600;font-size:12px;color:var(--mu);position:sticky;top:0;z-index:1;cursor:pointer}
 td.num,th.num{text-align:right}
 tr.click:hover td{background:#fff7f8;cursor:pointer}
-.tbl-wrap{overflow:auto;border:1px solid var(--bd);border-radius:12px}
+.tbl-wrap{overflow:auto;border:1px solid var(--bd);border-radius:12px;max-height:calc(100vh - 140px)}
 .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#eee}
 .b-영업{background:#e6f4ea;color:var(--ok)}.b-휴점{background:#fff4e0;color:var(--warn)}
 .b-폐점{background:#eee;color:#777}.b-폐점예정{background:#fdecea;color:var(--err)}.b-오픈예정{background:#e8f0fe;color:#1a56c4}
@@ -67,6 +67,7 @@ tr.click:hover td{background:#fff7f8;cursor:pointer}
   body{background:#fff;font-size:11px}
   main{padding:0}
   th{position:static}
+  .tbl-wrap{max-height:none;overflow:visible}
   .card,.tbl-wrap{border:none}
   th,td{padding:4px 6px}
 }
