@@ -5,33 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>가맹점통합관리 | 둘둘치킨</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="css/app.css">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div id="login" class="login hidden">
   <form id="loginForm" class="login-box">
+    <div class="login-mark">22</div>
     <h1>가맹점통합관리</h1>
     <p class="muted">둘둘치킨 · (주)일동인터내쇼날</p>
     <input id="email" type="email" placeholder="이메일" autocomplete="username" required>
     <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password" required>
-    <button class="btn primary" type="submit">로그인</button>
+    <button class="btn primary block" type="submit">로그인</button>
     <p id="loginErr" class="err"></p>
   </form>
 </div>
 
-<div id="app" class="hidden">
-  <header class="top no-print">
-    <div class="brand">가맹점통합관리</div>
-    <nav>
-      <a href="#/list" data-nav="list">점포 목록</a>
-      <a href="#/import" data-nav="import">엑셀 업로드</a>
-      <a href="#/audit" data-nav="audit">변경 기록</a>
+<div id="app" class="shell hidden">
+  <aside class="side no-print" id="side">
+    <div class="side-brand"><span class="mark">22</span><div><b>가맹점통합관리</b><small>둘둘치킨</small></div></div>
+    <nav class="side-nav">
+      <div class="nav-group">가맹점</div>
+      <a href="#/list" data-nav="list"><i>▦</i>점포 목록</a>
+      <div class="nav-group">매출 · 정보공개서</div>
+      <a class="disabled"><i>₩</i>월 매출 <em>준비 중</em></a>
+      <a class="disabled"><i>◎</i>평균매출액 산정 <em>준비 중</em></a>
+      <a class="disabled"><i>≡</i>정보공개서 현황 <em>준비 중</em></a>
+      <div class="nav-group">운영</div>
+      <a class="disabled"><i>✎</i>계약 · 갱신 <em>준비 중</em></a>
+      <a class="disabled"><i>✓</i>점검 · 교육 <em>준비 중</em></a>
+      <div class="nav-group">데이터</div>
+      <a href="#/import" data-nav="import"><i>⇪</i>엑셀 업로드</a>
+      <a href="#/audit" data-nav="audit"><i>⟲</i>변경 기록</a>
     </nav>
-    <div class="right"><span id="sync" class="sync"></span><span id="who" class="muted"></span><button id="logoutBtn" class="btn small">로그아웃</button></div>
-  </header>
-  <main id="view"></main>
+    <div class="side-foot">
+      <div id="sync" class="sync"></div>
+      <div id="who" class="who"></div>
+      <button id="logoutBtn" class="btn ghost small block">로그아웃</button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="mobile-top no-print"><button id="menuBtn" class="btn ghost small">☰</button><b>가맹점통합관리</b></header>
+    <main id="view"></main>
+  </div>
 </div>
 
 <div id="modal" class="modal hidden"><div class="modal-box"><div id="modalBody"></div></div></div>

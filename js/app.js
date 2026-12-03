@@ -62,7 +62,8 @@ watchAuth(user => {
 });
 
 /* ---------- 라우팅 ---------- */
-window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => { $('#side').classList.remove('open'); render(); });
+$('#menuBtn').addEventListener('click', () => $('#side').classList.toggle('open'));
 function render(fromData = false) {
   const h = location.hash || '#/list';
   const [, page, arg] = h.split('/');
@@ -110,37 +111,40 @@ function filtered() {
 const COLS = [['id', '점포ID'], ['name', '점포명'], ['region', '지역'], ['currentOwner', '현 점주'], ['status', '상태'], ['disclosure', '공개구분'],
   ['firstContractDate', '최초계약일'], ['baseDate', '영업기산일'], ['days', '영업일수', 'num'], ['area', '면적(㎡)', 'num'], ['py', '평', 'num'], ['closeDate', '폐점일']];
 
+let showMore = false;
 function renderList() {
   const opt = (items, v) => `<option value="">전체</option>` + items.map(i => `<option ${i === v ? 'selected' : ''}>${i}</option>`).join('');
   view.innerHTML = `
-  <div class="card no-print">
-    <div class="row">
-      <div style="flex:2"><label>검색 (점포명·ID·점주·주소)</label><input id="f_q" value="${esc(F.q)}"></div>
+  <div class="page-head">
+    <div><h1>점포 목록</h1><div class="sub">점포를 누르면 상세 정보와 이력을 볼 수 있습니다</div></div>
+    <div class="acts no-print"><button id="xls" class="btn">엑셀 다운로드</button><button class="btn" onclick="window.print()">인쇄</button><button id="newStore" class="btn primary">+ 신규 점포 등록</button></div>
+  </div>
+  <div id="kpis"></div>
+  <div class="filters no-print">
+    <div class="frow">
+      <div class="grow"><label>검색</label><input id="f_q" placeholder="점포명 · 점포ID · 점주 · 주소" value="${esc(F.q)}"></div>
       <div><label>지역</label><select id="f_region">${opt(REGIONS, F.region)}</select></div>
       <div><label>상태</label><select id="f_status">${opt(STATUSES, F.status)}</select></div>
       <div><label>공개구분</label><select id="f_disclosure">${opt(DISCLOSURES, F.disclosure)}</select></div>
       <div><label>영업일수 기준일</label><input id="f_ref" type="date" value="${F.ref}"></div>
+      <div class="auto"><button id="f_more" class="btn">${showMore ? '상세 필터 ▴' : '상세 필터 ▾'}</button></div>
+      <div class="auto"><button id="f_reset" class="btn ghost">초기화</button></div>
     </div>
-    <div class="row" style="margin-top:10px">
+    <div class="frow ${showMore ? '' : 'hidden'}" id="moreRow">
       <div><label>계약연도 (부터)</label><input id="f_cFrom" placeholder="예: 2010" value="${F.cFrom}"></div>
-      <div><label>계약연도 (까지)</label><input id="f_cTo" value="${F.cTo}"></div>
+      <div><label>계약연도 (까지)</label><input id="f_cTo" placeholder="예: 2025" value="${F.cTo}"></div>
       <div><label>면적 ㎡ (이상)</label><input id="f_aMin" type="number" value="${F.aMin}"></div>
       <div><label>면적 ㎡ (이하)</label><input id="f_aMax" type="number" value="${F.aMax}"></div>
       <div><label>영업기간 년 (이상)</label><input id="f_yMin" type="number" value="${F.yMin}"></div>
       <div><label>영업기간 년 (이하)</label><input id="f_yMax" type="number" value="${F.yMax}"></div>
-      <div style="flex:0 0 auto"><button id="f_reset" class="btn">초기화</button></div>
     </div>
-  </div>
-  <div class="row no-print" style="margin-bottom:12px">
-    <div style="flex:0 0 auto"><button id="newStore" class="btn primary">+ 신규 점포 등록</button></div>
-    <div style="flex:1"></div>
-    <div style="flex:0 0 auto"><button id="xls" class="btn">엑셀 다운로드</button> <button class="btn" onclick="window.print()">인쇄</button></div>
   </div>
   <div id="listBody"></div>`;
   const bind = (id, k) => $('#' + id).addEventListener('input', e => { F[k] = e.target.value; renderListBody(); });
   [['f_q', 'q'], ['f_region', 'region'], ['f_status', 'status'], ['f_disclosure', 'disclosure'], ['f_cFrom', 'cFrom'], ['f_cTo', 'cTo'],
     ['f_aMin', 'aMin'], ['f_aMax', 'aMax'], ['f_yMin', 'yMin'], ['f_yMax', 'yMax']].forEach(([i, k]) => bind(i, k));
   $('#f_ref').addEventListener('change', e => { F.ref = toYMD(e.target.value) || today(); renderListBody(); });
+  $('#f_more').addEventListener('click', () => { showMore = !showMore; $('#moreRow').classList.toggle('hidden', !showMore); $('#f_more').textContent = showMore ? '상세 필터 ▴' : '상세 필터 ▾'; });
   $('#f_reset').addEventListener('click', () => { Object.assign(F, { q: '', region: '', status: '', disclosure: '', cFrom: '', cTo: '', aMin: '', aMax: '', yMin: '', yMax: '' }); renderList(); });
   $('#newStore').addEventListener('click', newStoreForm);
   $('#xls').addEventListener('click', exportList);
@@ -153,23 +157,24 @@ function renderListBody() {
   const op = rows.filter(r => r.days !== null);
   const pub = op.filter(r => r.disclosure === '공개');
   const avg = pub.length ? pub.reduce((a, r) => a + r.days, 0) / pub.length : 0;
+  $('#kpis').innerHTML = `<div class="kpis">
+    <div class="kpi"><span>조회 점포</span><b>${rows.length}</b><small>필터 적용 결과</small></div>
+    <div class="kpi"><span>기준일 영업 중</span><b>${op.length}</b><small>${F.ref}</small></div>
+    <div class="kpi"><span>정보공개 대상</span><b>${pub.length}</b><small>제외 ${op.length - pub.length}곳</small></div>
+    <div class="kpi accent"><span>평균 영업일수 (공개 대상)</span><b>${fmt(Math.round(avg * 10) / 10)}일</b><small>약 ${Math.floor(avg / 30.4)}개월</small></div>
+    <div class="kpi"><span>휴점</span><b>${rows.filter(r => r.status === '휴점').length}</b><small>현재 상태 기준</small></div>
+    <div class="kpi"><span>폐점</span><b>${rows.filter(r => r.status === '폐점').length}</b><small>폐점예정 ${rows.filter(r => r.status === '폐점예정').length}곳</small></div>
+  </div>`;
   el.innerHTML = `
-  <div class="stats">
-    <div class="stat"><b>${rows.length}</b><span>조회 점포</span></div>
-    <div class="stat"><b>${op.length}</b><span>기준일 영업 중</span></div>
-    <div class="stat"><b>${pub.length}</b><span>정보공개 대상</span></div>
-    <div class="stat"><b>${fmt(Math.round(avg * 10) / 10)}일</b><span>공개 대상 평균 영업일수 (약 ${Math.floor(avg / 30.4)}개월)</span></div>
-    <div class="stat"><b>${rows.filter(r => r.status === '휴점').length}</b><span>휴점</span></div>
-    <div class="stat"><b>${rows.filter(r => r.status === '폐점').length}</b><span>폐점</span></div>
-  </div>
-  <p class="hint">기준일 ${F.ref} · 영업일수 = 영업기산일부터 기준일까지 (휴점 '차감' 기간 제외, 기준일 이전 폐점 점포는 공란)</p>
-  <div class="tbl-wrap"><table><thead><tr>${COLS.map(([k, l, c]) => `<th class="${c || ''}" data-sort="${k}">${l}${F.sort === k ? (F.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
-  <tbody>${rows.map(r => `<tr class="click" data-id="${esc(r.id)}">
-    <td>${esc(r.id)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.region)}</td><td>${esc(r.currentOwner)}</td>
+  <p class="note">영업일수 = 영업기산일(계약일)부터 기준일까지 · 휴점 '차감' 기간 제외 · 기준일 이전 폐점 점포는 공란</p>
+  <div class="tbl-wrap"><table><thead><tr>${COLS.map(([k, l, c]) => `<th class="${c || ''}" data-sort="${k}">${l}${F.sort === k ? (F.dir > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}</tr></thead>
+  <tbody>${rows.length ? rows.map(r => `<tr class="click" data-id="${esc(r.id)}">
+    <td class="id">${esc(r.id)}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.region)}</td><td>${esc(r.currentOwner)}</td>
     <td><span class="badge b-${esc(r.status)}">${esc(r.status)}</span></td>
-    <td>${r.disclosure === '공개' ? '공개' : `<span class="badge b-제외">${esc(r.disclosure)}</span>`}</td>
+    <td>${r.disclosure === '공개' ? '<span class="muted">공개</span>' : `<span class="badge b-제외">제외</span>`}</td>
     <td>${esc(r.firstContractDate)}</td><td>${esc(r.baseDate)}</td><td class="num">${fmt(r.days)}</td>
-    <td class="num">${fmtArea(r.area)}</td><td class="num">${r.py ?? ''}</td><td>${esc(r.closeDate)}</td></tr>`).join('')}</tbody></table></div>`;
+    <td class="num">${fmtArea(r.area)}</td><td class="num">${r.py ?? ''}</td><td>${esc(r.closeDate)}</td></tr>`).join('')
+    : `<tr><td colspan="${COLS.length}" class="empty">조건에 맞는 점포가 없습니다</td></tr>`}</tbody></table></div>`;
   el.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
     const k = th.dataset.sort; F.dir = F.sort === k ? -F.dir : 1; F.sort = k; renderListBody();
   }));
@@ -209,56 +214,72 @@ function newStoreForm() {
 }
 
 /* ---------- 점포 상세 ---------- */
+let storeTab = 'tenure';
 function renderStore(id) {
   const s = state.stores.find(x => x.id === id);
-  if (!s) { view.innerHTML = `<div class="card">점포를 찾을 수 없습니다. <a href="#/list">목록으로</a></div>`; return; }
+  if (!s) { view.innerHTML = `<a class="crumb" href="#/list">← 점포 목록</a><div class="card empty">점포를 찾을 수 없습니다.</div>`; return; }
   const ref = F.ref;
   const days = businessDays(s, state.suspensions, ref);
   const tens = state.tenures.filter(t => t.storeId === id).sort((a, b) => a.seq - b.seq);
   const sus = state.suspensions.filter(x => x.storeId === id).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-  const evs = state.events.filter(x => x.storeId === id).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const evs = state.events.filter(x => x.storeId === id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const cl = s.closure || {};
+  const tab = (k, l, n) => `<button data-tab="${k}" class="${storeTab === k ? 'on' : ''}">${l} <span class="muted">${n}</span></button>`;
   view.innerHTML = `
-  <div class="row no-print" style="margin-bottom:12px">
-    <div style="flex:0 0 auto"><a class="btn" href="#/list">← 목록</a></div><div></div>
-    <div style="flex:0 0 auto" class="tabs">
+  <a class="crumb no-print" href="#/list">← 점포 목록</a>
+  <div class="page-head">
+    <div><h1>${esc(s.name)} <span class="badge b-${esc(s.status)}">${esc(s.status)}</span>${s.disclosure !== '공개' ? ' <span class="badge b-제외">정보공개서 제외</span>' : ''}</h1>
+      <div class="sub">${esc(s.id)} · ${esc(s.region)} · 현 점주 ${esc(s.currentOwner)}</div></div>
+    <div class="acts no-print">
       <button class="btn" id="bEdit">기본정보 수정</button><button class="btn" id="bOwner">명의변경</button>
       <button class="btn" id="bSusp">휴점 등록</button><button class="btn danger" id="bClose">폐점 처리</button>
-      <button class="btn" id="bRename">점포ID 변경</button><button class="btn" onclick="window.print()">인쇄</button>
+      <button class="btn ghost" id="bRename">점포ID 변경</button><button class="btn ghost" onclick="window.print()">인쇄</button>
+    </div>
+  </div>
+  <div class="detail-grid">
+    <div class="card"><h2>기본 정보</h2><dl class="kv">
+      <dt>현 점주</dt><dd>${esc(s.currentOwner)} ${s.bizName ? `<span class="muted">(사업자명의 ${esc(s.bizName)})</span>` : ''}</dd>
+      <dt>사업자번호</dt><dd>${esc(s.bizNo) || '-'}</dd>
+      <dt>주소</dt><dd>${esc(s.address) || '-'}</dd>
+      <dt>지역</dt><dd>${esc(s.region) || '-'}</dd>
+      <dt>면적</dt><dd>${fmtArea(s.area) || '-'}㎡ <span class="muted">(${pyeong(s.area) ?? '-'}평 · ${esc(s.areaSource) || '근거 없음'})</span></dd>
+      <dt>오픈일(내부)</dt><dd>${esc(s.openDate) || '-'}</dd>
+      ${s.disclosure !== '공개' ? `<dt>제외 사유</dt><dd>${esc(s.excludeReason)}</dd>` : ''}
+      <dt>비고</dt><dd>${esc(s.note) || '-'}</dd>
+    </dl></div>
+    <div>
+      <div class="card"><h2>영업 기간</h2>
+        <div class="big-num">${days === null ? '-' : fmt(days) + '일'}</div>
+        <div class="hint" style="margin-bottom:14px">기준일 ${ref}${days !== null ? ` · 약 ${Math.floor(days / 30.4)}개월` : (s.closeDate && s.closeDate <= ref ? ' · 기준일 이전 폐점' : '')}</div>
+        <dl class="kv"><dt>최초계약일</dt><dd>${esc(s.firstContractDate) || '-'}</dd>
+          <dt>영업기산일</dt><dd>${esc(s.baseDate) || '-'} <div class="hint">${esc(s.baseDateNote)}</div></dd>
+          <dt>폐점일</dt><dd>${esc(s.closeDate) || '-'}</dd></dl></div>
+      ${s.closeDate ? `<div class="card"><h2>폐점 정산</h2><dl class="kv">
+        <dt>최종거래일</dt><dd>${esc(cl.lastDealDate) || '-'}</dd><dt>최종 미수금</dt><dd>${fmt(cl.unpaid) || '-'}</dd>
+        <dt>보증금</dt><dd>${fmt(cl.deposit) || '-'}</dd><dt>상계금액</dt><dd>${fmt(cl.offsetAmount) || '-'}</dd>
+        <dt>반환</dt><dd>${fmt(cl.returnAmount) || '-'} ${cl.returnDate ? `<span class="muted">(${esc(cl.returnDate)})</span>` : ''}</dd>
+        <dt>잔여 미수금</dt><dd><b>${fmt(cl.unpaidRemain) || '-'}</b></dd><dt>위약금</dt><dd>${fmt(cl.penalty) || '-'}</dd>
+        <dt>폐점사유</dt><dd>${esc(cl.reason) || '-'}</dd></dl></div>` : ''}
     </div>
   </div>
   <div class="card">
-    <h2>${esc(s.name)} <span class="muted">(${esc(s.id)})</span> <span class="badge b-${esc(s.status)}">${esc(s.status)}</span>
-      ${s.disclosure !== '공개' ? `<span class="badge b-제외">${esc(s.disclosure)}</span>` : ''}</h2>
-    <dl class="kv">
-      <dt>현 점주</dt><dd>${esc(s.currentOwner)} ${s.bizName ? `<span class="muted">(사업자명의: ${esc(s.bizName)})</span>` : ''}</dd>
-      <dt>사업자번호</dt><dd>${esc(s.bizNo)}</dd>
-      <dt>주소 / 지역</dt><dd>${esc(s.address)} / ${esc(s.region)}</dd>
-      <dt>면적</dt><dd>${fmtArea(s.area) || '-'}㎡ (${pyeong(s.area) ?? '-'}평) <span class="muted">${esc(s.areaSource)}</span></dd>
-      <dt>최초계약일</dt><dd>${esc(s.firstContractDate)}</dd>
-      <dt>영업기산일</dt><dd>${esc(s.baseDate)} <span class="muted">${esc(s.baseDateNote)}</span></dd>
-      <dt>영업일수</dt><dd><b>${days === null ? '-' : fmt(days) + '일'}</b> <span class="muted">(기준일 ${ref})</span></dd>
-      <dt>오픈일(내부)</dt><dd>${esc(s.openDate)}</dd>
-      <dt>폐점일</dt><dd>${esc(s.closeDate)}</dd>
-      ${s.disclosure !== '공개' ? `<dt>제외사유</dt><dd>${esc(s.excludeReason)}</dd>` : ''}
-      <dt>비고</dt><dd>${esc(s.note)}</dd>
-    </dl>
-  </div>
-  ${s.closeDate ? `<div class="card"><h2>폐점 정산</h2><dl class="kv">
-    <dt>최종거래일</dt><dd>${esc(cl.lastDealDate)}</dd><dt>최종 미수금</dt><dd>${fmt(cl.unpaid)}</dd>
-    <dt>보증금</dt><dd>${fmt(cl.deposit)}</dd><dt>상계금액</dt><dd>${fmt(cl.offsetAmount)}</dd>
-    <dt>반환금액 / 반환일</dt><dd>${fmt(cl.returnAmount)} / ${esc(cl.returnDate)}</dd>
-    <dt>잔여 미수금</dt><dd><b>${fmt(cl.unpaidRemain)}</b></dd><dt>위약금</dt><dd>${fmt(cl.penalty)}</dd>
-    <dt>폐점사유</dt><dd>${esc(cl.reason)}</dd><dt>비고</dt><dd>${esc(cl.note)}</dd></dl></div>` : ''}
-  <div class="card"><h2>운영차수 (점주 이력)</h2><div class="tbl-wrap"><table><thead><tr><th>차수</th><th>계약점주</th><th>사업자명의</th><th>시작일</th><th>종료일</th><th>시작사유</th><th>종료사유</th><th>비고</th><th class="no-print"></th></tr></thead>
-    <tbody>${tens.map(t => `<tr><td>${t.seq}</td><td><b>${esc(t.owner)}</b></td><td>${esc(t.bizName)}</td><td>${esc(t.startDate)}</td><td>${esc(t.endDate)}</td><td>${esc(t.startReason)}</td><td>${esc(t.endReason)}</td><td>${esc(t.note)}</td>
-      <td class="no-print"><button class="btn small" data-edit-t="${esc(t.id)}">수정</button></td></tr>`).join('')}</tbody></table></div></div>
-  <div class="card"><h2>휴점이력</h2>${sus.length ? `<div class="tbl-wrap"><table><thead><tr><th>휴점시작</th><th>재개점일</th><th>사유</th><th>처리방식</th><th class="no-print"></th></tr></thead>
-    <tbody>${sus.map(x => `<tr><td>${esc(x.start)}</td><td>${esc(x.end) || '<span class="badge b-휴점">휴점 중</span>'}</td><td>${esc(x.reason)}</td><td>${esc(x.mode)}</td>
-      <td class="no-print">${x.end ? '' : `<button class="btn small" data-reopen="${esc(x.id)}">재개점</button> `}<button class="btn small danger" data-del-s="${esc(x.id)}">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">휴점 기록 없음</p>'}</div>
-  <div class="card"><h2>변경이력</h2><div class="tbl-wrap"><table><thead><tr><th>일자</th><th>유형</th><th>변경 전</th><th>변경 후</th><th class="num">금액</th><th>비고</th><th class="no-print"></th></tr></thead>
-    <tbody>${evs.map(e => `<tr><td>${esc(e.date)}</td><td>${esc(e.type)}</td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td class="num">${fmt(e.amount)}</td><td style="white-space:normal">${esc(e.note)}</td>
-      <td class="no-print"><button class="btn small danger" data-del-e="${esc(e.id)}">삭제</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="tabs">${tab('tenure', '운영차수', tens.length)}${tab('susp', '휴점이력', sus.length)}${tab('event', '변경이력', evs.length)}</div>
+    <div class="tab-pane ${storeTab === 'tenure' ? '' : 'hidden'}" data-pane="tenure"><div class="tbl-wrap"><table><thead><tr><th>차수</th><th>계약점주</th><th>사업자명의</th><th>시작일</th><th>종료일</th><th>시작사유</th><th>종료사유</th><th>비고</th><th class="no-print"></th></tr></thead>
+      <tbody>${tens.map(t => `<tr><td>${t.seq}차</td><td><b>${esc(t.owner)}</b></td><td>${esc(t.bizName)}</td><td>${esc(t.startDate)}</td><td>${esc(t.endDate) || '<span class="badge b-영업">운영 중</span>'}</td><td>${esc(t.startReason)}</td><td>${esc(t.endReason)}</td><td>${esc(t.note)}</td>
+        <td class="no-print"><button class="btn small" data-edit-t="${esc(t.id)}">수정</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">기록 없음</td></tr>'}</tbody></table></div></div>
+    <div class="tab-pane ${storeTab === 'susp' ? '' : 'hidden'}" data-pane="susp">${sus.length ? `<div class="tbl-wrap"><table><thead><tr><th>휴점시작</th><th>재개점일</th><th>사유</th><th>처리방식</th><th class="no-print"></th></tr></thead>
+      <tbody>${sus.map(x => `<tr><td>${esc(x.start)}</td><td>${esc(x.end) || '<span class="badge b-휴점">휴점 중</span>'}</td><td>${esc(x.reason)}</td><td>${esc(x.mode)}</td>
+        <td class="no-print">${x.end ? '' : `<button class="btn small" data-reopen="${esc(x.id)}">재개점</button> `}<button class="btn small danger" data-del-s="${esc(x.id)}">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">휴점 기록이 없습니다</div>'}</div>
+    <div class="tab-pane ${storeTab === 'event' ? '' : 'hidden'}" data-pane="event"><div class="tbl-wrap"><table><thead><tr><th>일자</th><th>유형</th><th>변경 전</th><th>변경 후</th><th class="num">금액</th><th>비고</th><th class="no-print"></th></tr></thead>
+      <tbody>${evs.map(e => `<tr><td>${esc(e.date)}</td><td><b>${esc(e.type)}</b></td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td class="num">${fmt(e.amount)}</td><td style="white-space:normal;min-width:240px">${esc(e.note)}</td>
+        <td class="no-print"><button class="btn small danger" data-del-e="${esc(e.id)}">삭제</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">기록 없음</td></tr>'}</tbody></table></div></div>
+  </div>`;
+
+  view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+    storeTab = b.dataset.tab;
+    view.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+    view.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== storeTab));
+  });
 
   $('#bEdit').onclick = () => editStoreForm(s);
   $('#bOwner').onclick = () => {
@@ -317,7 +338,7 @@ function editStoreForm(s) {
 
 /* ---------- 엑셀 업로드 (초기 데이터) ---------- */
 function renderImport() {
-  view.innerHTML = `<div class="card"><h2>엑셀 업로드 (초기 데이터)</h2>
+  view.innerHTML = `<div class="page-head"><div><h1>엑셀 업로드</h1><div class="sub">초기 데이터 일괄 등록</div></div></div><div class="card"><h2>파일 선택</h2>
     <p class="hint">"가맹점마스터_초기데이터.xlsx" 형식(시트: 점포 / 운영차수 / 변경이력 / 휴점이력)을 올립니다.<br>
     <b>이미 등록된 점포ID·차수ID는 건너뜁니다</b> (기존 데이터를 덮어쓰지 않음). 변경이력·휴점이력은 점포가 처음 등록될 때만 함께 올라갑니다.</p>
     <input type="file" id="file" accept=".xlsx,.xls" style="max-width:420px">
@@ -368,7 +389,7 @@ function renderImport() {
 
 /* ---------- 변경 기록 ---------- */
 async function renderAudit() {
-  view.innerHTML = `<div class="card"><h2>변경 기록 (최근 100건)</h2><p class="hint">모든 저장·삭제가 자동 기록되며, 이 기록은 수정·삭제할 수 없습니다.</p><div id="aud">불러오는 중…</div></div>`;
+  view.innerHTML = `<div class="page-head"><div><h1>변경 기록</h1><div class="sub">최근 100건 · 모든 저장과 삭제가 자동 기록되며, 이 기록은 수정하거나 삭제할 수 없습니다</div></div></div><div id="aud" class="card">불러오는 중…</div>`;
   try {
     const list = await recentAudit(100);
     const short = j => { if (!j) return ''; try { const o = JSON.parse(j); return Object.entries(o).filter(([k]) => !['createdAt', 'updatedAt'].includes(k)).slice(0, 6).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : v}`).join(', '); } catch { return ''; } };
