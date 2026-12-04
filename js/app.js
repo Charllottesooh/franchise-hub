@@ -1,4 +1,4 @@
-import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, bulkUpsert, recentAudit } from './db.js';
+import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, bulkUpsert, recentAudit, commit } from './db.js';
 import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
 import { renderSales, refreshSales } from './sales.js';
@@ -218,7 +218,7 @@ function exportList() {
   const rows = filtered().map(r => ({
     점포ID: r.id, 점포명: r.name, 지역: r.region, 주소: r.address, 현점주: r.currentOwner, 사업자명의: r.bizName, 상태: r.status,
     공개구분: r.disclosure, 제외사유: r.excludeReason, 최초계약일: r.firstContractDate, 영업기산일: r.baseDate, [`영업일수(${F.ref})`]: r.days,
-    '면적(㎡)': r2(r.area), 평: r.py, 면적근거: r.areaSource, 오픈일: r.openDate, 폐점일: r.closeDate, 비고: r.note
+    '면적(㎡)': r2(r.area), 평: r.py, 면적근거: r.areaSource, 오픈일: r.openDate, 폐점일: r.closeDate, 가맹금: r.feeAmount, 가맹금예치일자: r.feeDepositDate, 가맹금모계좌수령일자: r.feeReceiveDate, 가맹금비고: r.feeNote, 보증금: r.depAmount, 보증금예치일자: r.depDepositDate, 보증금모계좌수령일자: r.depReceiveDate, 보증금비고: r.depNote, 비고: r.note, 내부메모: r.internalMemo
   }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), '점포');
@@ -295,6 +295,15 @@ function renderStore(id) {
         <dt>폐점사유</dt><dd>${esc(cl.reason) || '-'}</dd></dl></div>` : ''}
     </div>
   </div>
+  <div class="detail-grid">
+    <div class="card"><h2>가맹금 · 보증금 <span class="cnt">현재 점주 기준</span><button class="btn small no-print" id="bMoney" style="margin-left:auto">수정</button></h2>
+      <div class="tbl-wrap"><table><thead><tr><th>구분</th><th class="num">금액(원)</th><th>예치일자</th><th>모계좌 수령일자</th><th>비고 (승계·반환·면제 등 상세)</th></tr></thead><tbody>
+        <tr><td><b>가맹금</b></td><td class="num">${fmt(s.feeAmount) || '<span class="muted">-</span>'}</td><td>${esc(s.feeDepositDate) || '-'}</td><td>${esc(s.feeReceiveDate) || '-'}</td><td style="white-space:normal;min-width:200px">${esc(s.feeNote) || ''}</td></tr>
+        <tr><td><b>보증금</b></td><td class="num">${fmt(s.depAmount) || '<span class="muted">-</span>'}</td><td>${esc(s.depDepositDate) || '-'}</td><td>${esc(s.depReceiveDate) || '-'}</td><td style="white-space:normal;min-width:200px">${esc(s.depNote) || ''}</td></tr>
+      </tbody></table></div></div>
+    <div class="card"><h2>내부 메모 <span class="cnt">본부 내부용</span><button class="btn small no-print" id="bMemo" style="margin-left:auto">수정</button></h2>
+      <div style="white-space:pre-wrap;line-height:1.6">${esc(s.internalMemo) || '<span class="muted">작성된 메모가 없습니다</span>'}</div></div>
+  </div>
   <div class="card">
     <div class="tabs">${tab('tenure', '운영차수', tens.length)}${tab('susp', '휴점이력', sus.length)}${tab('event', '변경이력', evs.length)}</div>
     <div class="tab-pane ${storeTab === 'tenure' ? '' : 'hidden'}" data-pane="tenure"><div class="tbl-wrap"><table><thead><tr><th>차수</th><th>계약점주</th><th>사업자명의</th><th>시작일</th><th>종료일</th><th>시작사유</th><th>종료사유</th><th class="num">가맹비</th><th class="num">보증금</th><th>보증금 처리</th><th>비고</th><th class="no-print"></th></tr></thead>
@@ -315,6 +324,15 @@ function renderStore(id) {
   });
 
   $('#bEdit').onclick = () => editStoreForm(s);
+  $('#bMoney').onclick = () => {
+    const spec = [['feeAmount', '가맹금 금액(원)', 'number'], ['feeDepositDate', '가맹금 예치일자', 'date'], ['feeReceiveDate', '가맹금 모계좌 수령일자', 'date'], ['feeNote', '가맹금 비고 (면제·승계 등)', 'text', { full: true }],
+      ['depAmount', '보증금 금액(원)', 'number'], ['depDepositDate', '보증금 예치일자', 'date'], ['depReceiveDate', '보증금 모계좌 수령일자', 'date'], ['depNote', '보증금 비고 (승계·반환·상계·소멸 등)', 'text', { full: true }]];
+    openModal(formHtml(`가맹금 · 보증금 — ${esc(s.name)}`, spec, s)); bindForm(spec, f => A.updateRecord('stores', id, f));
+  };
+  $('#bMemo').onclick = () => {
+    const spec = [['internalMemo', '내부 메모', 'textarea', { full: true }]];
+    openModal(formHtml(`내부 메모 — ${esc(s.name)}`, spec, s)); bindForm(spec, f => A.updateRecord('stores', id, f));
+  };
   $('#bOwner').onclick = () => {
     const spec = [['date', '변경일 (새 점주 적용일)', 'date', { required: true }], ['owner', '새 계약점주', 'text', { required: true }], ['bizName', '사업자명의 (다를 때만)'], ['bizNo', '사업자번호'],
       ['reason', '변경 유형', 'select', { items: ['명의변경', '양도양수', '상속'] }], ['fee', '가맹비(원)', 'number'], ['deposit', '보증금(원)', 'number'],
@@ -377,9 +395,41 @@ function renderImport() {
     <b>이미 등록된 점포ID·차수ID는 건너뜁니다</b> (기존 데이터를 덮어쓰지 않음). 변경이력·휴점이력은 점포가 처음 등록될 때만 함께 올라갑니다.</p>
     <input type="file" id="file" accept=".xlsx,.xls" style="max-width:420px">
     <div id="preview" style="margin-top:14px"></div></div>
+    <div class="card"><h2>가맹금 · 보증금 · 내부 메모 일괄 수정</h2>
+    <p class="hint">양식을 내려받아 고친 뒤 올리면 점포별로 바뀐 칸만 저장됩니다. 빈 칸은 그대로 둡니다(지우려면 점포 상세에서 수정).</p>
+    <button id="mtpl" class="btn">양식 다운로드 (현재 값 포함)</button> <label class="btn" style="margin:0">수정 파일 올리기<input id="mfile" type="file" accept=".xlsx,.xls" hidden></label> <span id="mprog" class="hint"></span></div>
     <div class="card"><h2>연간 매출 자료 (정보공개서 산정자료)</h2>
     <p class="hint">시트 "연간매출" (점포ID, 연도, 산정구분, 매출근거, 본부공급가액, POS매출1, POS매출2, 반영개월, 연간매출액, 출처). 같은 점포·연도가 있으면 새 값으로 바뀝니다.</p>
     <input type="file" id="afile" accept=".xlsx,.xls" style="max-width:420px"><p id="aprog" class="hint"></p></div>`;
+  const MCOLS = [['feeAmount', '가맹금', 'n'], ['feeDepositDate', '가맹금예치일자', 'd'], ['feeReceiveDate', '가맹금모계좌수령일자', 'd'], ['feeNote', '가맹금비고', 't'],
+    ['depAmount', '보증금', 'n'], ['depDepositDate', '보증금예치일자', 'd'], ['depReceiveDate', '보증금모계좌수령일자', 'd'], ['depNote', '보증금비고', 't'], ['internalMemo', '내부메모', 't']];
+  $('#mtpl').onclick = () => {
+    const rows = [...state.stores].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(s => ({ 점포ID: s.id, 점포명: s.name, 상태: s.status, 현점주: s.currentOwner, ...Object.fromEntries(MCOLS.map(([k, l]) => [l, s[k] ?? ''])) }));
+    const ws = XLSX.utils.json_to_sheet(rows); ws['!cols'] = [10, 16, 8, 10, 12, 13, 16, 24, 12, 13, 16, 24, 30].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '가맹금보증금'); XLSX.writeFile(wb, `가맹금보증금_${today()}.xlsx`);
+  };
+  $('#mfile').addEventListener('change', async e => {
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    const wb = XLSX.read(await file.arrayBuffer());
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true });
+    const byId = new Map(state.stores.map(s => [s.id, s]));
+    const ops = [];
+    for (const r of rows) {
+      const s = byId.get(String(r['점포ID'] || '').trim()); if (!s) continue;
+      const d = {};
+      for (const [k, l, t] of MCOLS) {
+        const v = r[l]; if (v === '' || v === null || v === undefined) continue;
+        const nv = t === 'n' ? toNum(v) : t === 'd' ? toYMD(v) : String(v).trim();
+        if (nv === null || nv === '' || nv === (s[k] ?? '')) continue;
+        d[k] = nv;
+      }
+      if (Object.keys(d).length) ops.push({ col: 'stores', id: s.id, data: d });
+    }
+    if (!ops.length) { alert('바뀐 내용이 없습니다'); return; }
+    if (!confirm(`${ops.length}개 점포의 가맹금·보증금·메모를 수정합니다. 진행할까요?`)) return;
+    try { for (let i = 0; i < ops.length; i += 200) await commit(ops.slice(i, i + 200), '가맹금·보증금 일괄 수정'); $('#mprog').textContent = `완료 — ${ops.length}개 점포 수정`; toast('저장되었습니다'); }
+    catch (err) { $('#mprog').textContent = '오류: ' + err.message; }
+  });
   $('#afile').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
     const wb = XLSX.read(await file.arrayBuffer());
