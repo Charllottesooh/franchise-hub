@@ -122,8 +122,8 @@ export function renderRun(view, id, toast) {
 
   <div class="card">
     <div class="tabs no-print">${[['all', '전체', rows.length], ['inc', '산정', inc.length], ['est', '추정 매출', est.length], ['exc', '제외', exc.length]].map(([k, l, n]) => `<button data-rf="${k}" class="${rowFilter === k ? 'on' : ''}">${l} <span class="muted">${n}</span></button>`).join('')}</div>
-    <div class="tbl-wrap"><table><thead><tr><th>점포</th><th>지역</th><th>영업기산일</th><th>분류</th><th>사유</th><th>매출근거</th><th class="num">POS 매출</th><th class="num">공급액</th><th class="num">개월</th><th class="num">연간 매출액</th><th class="num">3.3㎡당</th>${locked ? '' : '<th class="no-print"></th>'}</tr></thead><tbody>
-    ${shown.map(r => `<tr><td><a href="#/store/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a> <span class="muted">${esc(r.id)}</span></td><td>${esc(r.region)}</td><td>${esc(r.baseDate)}</td>
+    <div class="tbl-wrap"><table><thead><tr><th>점포</th><th>지역</th><th>매출 기산일</th><th>분류</th><th>사유</th><th>매출근거</th><th class="num">POS 매출</th><th class="num">공급액</th><th class="num">개월</th><th class="num">연간 매출액</th><th class="num">3.3㎡당</th>${locked ? '' : '<th class="no-print"></th>'}</tr></thead><tbody>
+    ${shown.map(r => `<tr><td><a href="#/store/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a> <span class="muted">${esc(r.id)}</span></td><td>${esc(r.region)}</td><td>${esc(r.baseDate)} <span class="muted">${esc(r.baseKind || '')}</span></td>
       <td>${r.include ? '<span class="badge b-영업">산정</span>' : '<span class="badge">제외</span>'}${r.overridden ? ' <span class="badge b-오픈예정">수동</span>' : ''}</td>
       <td style="white-space:normal;min-width:160px" class="hint">${esc(r.reason)}</td><td>${r.include ? esc(r.basis) : ''}</td>
       <td class="num">${won(r.pos)}</td><td class="num">${won(r.supply)}</td><td class="num">${r.months ?? ''}</td><td class="num"><b>${r.include ? won(r.annual) : ''}</b></td><td class="num">${r.include ? won(r.per33) : ''}</td>
@@ -162,8 +162,8 @@ export function renderRun(view, id, toast) {
   $('#r_ok').onclick = async () => {
     if (run.method === 'manual' && !run.ratioReason) { alert('직접 입력 비율을 쓰는 경우 적용 사유를 먼저 저장하세요'); return; }
     if (!confirm(`확정하면 현재 결과(산정 ${R.total.n}곳, 평균 ${chun(R.total.avg)}천원, 비율 ${pct(c.ratio)})가 잠겨 보관되고 더 이상 수정할 수 없습니다.\n수정이 필요하면 "복제"로 새 회차를 만들어야 합니다.\n\n확정할까요?`)) return;
-    const strip = rr => rr.map(({ id: i, name, region, area, baseDate, closeDate, include, reason, overridden, posConfirmed, pos, supply, months, basis, annual, per33 }) =>
-      ({ id: i, name, region, area, baseDate, closeDate, include, reason, overridden, posConfirmed, pos, supply, months, basis: basis || '', annual, per33 }));
+    const strip = rr => rr.map(({ id: i, name, region, area, baseDate, baseKind, contractDate, closeDate, include, reason, overridden, posConfirmed, pos, supply, months, basis, annual, per33 }) =>
+      ({ id: i, name, region, area, baseDate, baseKind: baseKind || '', contractDate: contractDate || '', closeDate, include, reason, overridden, posConfirmed, pos, supply, months, basis: basis || '', annual, per33 }));
     const confirmed = { at: new Date().toLocaleString('ko-KR'), rows: strip(rows), ratio: c.ratio, cand: { n: cand.n, weighted: cand.weighted, simple: cand.simple, median: cand.median }, res: R };
     await commit([{ col: 'runs', id, data: { status: '확정', confirmed: JSON.parse(JSON.stringify(confirmed)) } }], '산정 회차 확정');
     toastFn('확정되었습니다');
@@ -183,7 +183,7 @@ function exportRun(run, c) {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), '요약');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ 지역: '전국', 점포수: R.total.n, 평균: Math.round(R.total.avg || 0), 상한: Math.round(R.total.max || 0), 하한: Math.round(R.total.min || 0), '3.3㎡당': Math.round(R.total.per33 || 0), 비고: '' },
     ...R.byRegion.map(g => ({ 지역: g.region, 점포수: g.n, 평균: Math.round(g.avg), 상한: Math.round(g.max), 하한: Math.round(g.min), '3.3㎡당': g.per33 ? Math.round(g.per33) : '', 비고: g.na ? '해당없음(5곳 미만)' : '' }))]), '지역별');
-  const det = r => ({ 점포ID: r.id, 점포명: r.name, 지역: r.region, 영업기산일: r.baseDate, 폐점일: r.closeDate, 분류: r.include ? '산정' : '제외', 수동변경: r.overridden ? 'Y' : '', 사유: r.reason,
+  const det = r => ({ 점포ID: r.id, 점포명: r.name, 지역: r.region, 계약일: r.contractDate || '', 매출기산일: r.baseDate, 기산일구분: r.baseKind || '', 폐점일: r.closeDate, 분류: r.include ? '산정' : '제외', 수동변경: r.overridden ? 'Y' : '', 사유: r.reason,
     매출근거: r.include ? r.basis : '', POS매출: r.pos === null ? '' : Math.round(r.pos), 공급액: r.supply === null ? '' : Math.round(r.supply), 반영개월: r.months, 연간매출액: r.include && r.annual !== null ? Math.round(r.annual) : '', '면적(㎡)': r.area, '3.3㎡당': r.include && r.per33 ? Math.round(r.per33) : '' });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(c.rows.filter(r => r.include).map(det)), '산정 점포');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(c.rows.filter(r => !r.include).map(det)), '제외 점포');

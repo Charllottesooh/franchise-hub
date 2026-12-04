@@ -28,15 +28,17 @@ export function buildRows(run, data) {
   const rows = [];
   for (const s of data.stores) {
     if ((s.storeType || '가맹점') !== '가맹점') continue;
-    const base = s.baseDate || s.firstContractDate;
-    if (!base || base > run.refDate) continue;                        // 기준일 이후 계약
+    // 매출 산정 기산일: 실제 오픈일 (없으면 계약일). 휴점 후 기산일을 재설정한 점포는 재개점일이 더 늦으므로 그 날짜
+    const contractBase = s.baseDate || s.firstContractDate;
+    const base = [s.openDate, contractBase].filter(Boolean).sort().pop();
+    if (!base || base > run.refDate) continue;                        // 기준일까지 오픈 전
     if (s.closeDate && s.closeDate < periodStart) continue;          // 기간 전 폐점
-    const r = { id: s.id, name: s.name, region: s.region || '', area: s.area ?? null, baseDate: base, closeDate: s.closeDate || '' };
+    const r = { id: s.id, name: s.name, region: s.region || '', area: s.area ?? null, baseDate: base, baseKind: s.openDate && base === s.openDate ? '오픈일' : (s.baseDate && s.baseDate !== s.firstContractDate ? '재개점일' : '계약일'), contractDate: s.firstContractDate || '', closeDate: s.closeDate || '' };
     // 자동 분류
     let auto = '산정', why = '';
     if (s.disclosure !== '공개') { auto = '제외'; why = '정보공개서 제외 점포'; }
     else if (s.closeDate && s.closeDate <= run.refDate) { auto = '제외'; why = '기준일 이전 폐점'; }
-    else if (base >= cutoff) { auto = '제외'; why = `영업 6개월 미만 (${base} 개시)`; }
+    else if (base >= cutoff) { auto = '제외'; why = `영업 6개월 미만 (${base} ${s.openDate && base === s.openDate ? '오픈' : '개시'})`; }
     // 운영 개월수 (기간 내)
     const bm = base.slice(0, 7);
     r.opMonths = bm > a ? Math.max(0, monthsBetween(bm, b)) : N;
