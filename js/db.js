@@ -22,8 +22,8 @@ setPersistence(auth, browserLocalPersistence);
 // Firestore 내장 오프라인 캐시(IndexedDB). 네트워크가 끊겨도 입력 가능, 복구 시 자동 동기화
 export const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
-export const COLS = ['stores', 'tenures', 'events', 'suspensions', 'posMonthly', 'supplyMonthly', 'annualSales', 'runs', 'productMonthly', 'purchaseMonthly', 'marginRuns'];
-export const state = { stores: [], tenures: [], events: [], suspensions: [], posMonthly: [], supplyMonthly: [], annualSales: [], runs: [], productMonthly: [], purchaseMonthly: [], marginRuns: [], ready: {}, pending: false };
+export const COLS = ['stores', 'tenures', 'events', 'suspensions', 'posMonthly', 'supplyMonthly', 'annualSales', 'runs', 'productMonthly', 'purchaseMonthly', 'marginRuns', 'inspections', 'trainings', 'adCampaigns'];
+export const state = { stores: [], tenures: [], events: [], suspensions: [], posMonthly: [], supplyMonthly: [], annualSales: [], runs: [], productMonthly: [], purchaseMonthly: [], marginRuns: [], inspections: [], trainings: [], adCampaigns: [], ready: {}, pending: false };
 
 export function login(email, pw) { return signInWithEmailAndPassword(auth, email, pw); }
 export function logout() { return signOut(auth); }

@@ -4,6 +4,8 @@ import { renderDisclosure } from './disclosure.js';
 import { renderSales, refreshSales } from './sales.js';
 import { renderRuns, renderRun } from './runs.js';
 import { renderMarginList, renderMargin } from './margin.js';
+import { renderContracts, renderInspections, renderTrainings } from './ops.js';
+import { renderAds, renderAd } from './ads.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -78,11 +80,12 @@ $('#menuBtn').addEventListener('click', () => $('#side').classList.toggle('open'
 function render(fromData = false) {
   const h = location.hash || '#/list';
   const [, page, arg] = h.split('/');
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list') || (page === 'run' && a.dataset.nav === 'runs')));
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list') || (page === 'run' && a.dataset.nav === 'runs') || (page === 'ad' && a.dataset.nav === 'ads')));
   // 데이터 갱신으로 재렌더링될 때 입력 중인 필터 포커스 유지
   const key = h;
   if (fromData && key === routeKey && (page === 'import' || page === 'audit')) return;
   if (fromData && key === routeKey && page === 'margin' && !arg) return;
+  if (fromData && key === routeKey && ['contracts', 'inspections', 'trainings', 'ad', 'ads'].includes(page) && ((document.activeElement?.type === 'text') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'margin' && ((document.activeElement?.type === 'text' || document.activeElement?.type === 'search') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && (page === 'sales' || page === 'run') && ((view.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'list') { renderListBody(); return; }
@@ -97,6 +100,11 @@ function render(fromData = false) {
   else if (page === 'run') renderRun(view, decodeURIComponent(arg), toast);
   else if (page === 'margin' && arg) keepScroll(() => renderMargin(view, decodeURIComponent(arg), toast), fromData);
   else if (page === 'margin') renderMarginList(view, toast);
+  else if (page === 'contracts') keepScroll(() => renderContracts(view, toast), fromData);
+  else if (page === 'inspections') keepScroll(() => renderInspections(view, toast), fromData);
+  else if (page === 'trainings') keepScroll(() => renderTrainings(view, toast), fromData);
+  else if (page === 'ads') renderAds(view, toast);
+  else if (page === 'ad') keepScroll(() => renderAd(view, decodeURIComponent(arg), toast), fromData);
   else renderList();
 }
 

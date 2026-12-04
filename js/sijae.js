@@ -42,9 +42,10 @@ export async function monthlySupply(month) {
       if (r.productName) p.name = r.productName;
     }
     const k = String(r.storeCode).trim();
-    const o = out[k] || (out[k] = { supply: 0, vat: 0, total: 0, taxable: 0, exempt: 0, lines: 0, name: r.storeName || '' });
+    const o = out[k] || (out[k] = { supply: 0, vat: 0, total: 0, taxable: 0, exempt: 0, lines: 0, name: r.storeName || '', byProduct: {} });
     const sup = Number(r.outPrice) || 0;
     o.supply += sup; o.vat += Number(r.outVat) || 0; o.total += Number(r.outTotal) || 0; o.lines++;
+    if (pc) o.byProduct[pc] = Math.round(((o.byProduct[pc] || 0) + sup) * 100) / 100;
     if (r.taxType === '면세') o.exempt += sup; else o.taxable += sup;
   });
   for (const p of Object.values(prod)) p.stores = p.stores.size;
