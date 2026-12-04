@@ -3,6 +3,7 @@ import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
 import { renderSales, refreshSales } from './sales.js';
 import { renderRuns, renderRun } from './runs.js';
+import { renderMarginList, renderMargin } from './margin.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -65,6 +66,13 @@ watchAuth(user => {
 });
 
 /* ---------- 라우팅 ---------- */
+function keepScroll(fn, on) {
+  if (!on) return fn();
+  const w = [...view.querySelectorAll('.tbl-wrap')].map(x => [x.scrollTop, x.scrollLeft]), y = window.scrollY;
+  fn();
+  view.querySelectorAll('.tbl-wrap').forEach((x, i) => { if (w[i]) { x.scrollTop = w[i][0]; x.scrollLeft = w[i][1]; } });
+  window.scrollTo(0, y);
+}
 window.addEventListener('hashchange', () => { $('#side').classList.remove('open'); render(); });
 $('#menuBtn').addEventListener('click', () => $('#side').classList.toggle('open'));
 function render(fromData = false) {
@@ -74,6 +82,8 @@ function render(fromData = false) {
   // 데이터 갱신으로 재렌더링될 때 입력 중인 필터 포커스 유지
   const key = h;
   if (fromData && key === routeKey && (page === 'import' || page === 'audit')) return;
+  if (fromData && key === routeKey && page === 'margin' && !arg) return;
+  if (fromData && key === routeKey && page === 'margin' && ((document.activeElement?.type === 'text' || document.activeElement?.type === 'search') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && (page === 'sales' || page === 'run') && ((view.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'list') { renderListBody(); return; }
   if (fromData && key === routeKey && page === 'sales') { refreshSales(); return; }
@@ -85,6 +95,8 @@ function render(fromData = false) {
   else if (page === 'sales') renderSales(view, toast);
   else if (page === 'runs') renderRuns(view, toast);
   else if (page === 'run') renderRun(view, decodeURIComponent(arg), toast);
+  else if (page === 'margin' && arg) keepScroll(() => renderMargin(view, decodeURIComponent(arg), toast), fromData);
+  else if (page === 'margin') renderMarginList(view, toast);
   else renderList();
 }
 

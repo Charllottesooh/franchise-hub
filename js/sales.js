@@ -194,11 +194,14 @@ function syncDialog() {
     try {
       for (const m of list) {
         log(`${m} 조회 중…`);
-        const { stores, docs } = await monthlySupply(m);
+        const { stores, products, docs } = await monthlySupply(m);
+        const prows = Object.entries(products).map(([code, v]) => ({ id: `${code.replace(/[\/#?]/g, '_')}_${m}`, productCode: code, productName: v.name, unit: v.unit, taxType: v.taxType, month: m,
+          supply: Math.round(v.supply), vat: Math.round(v.vat), qty: v.qty, lines: v.lines, stores: v.stores, minPrice: v.minPrice, maxPrice: v.maxPrice }));
+        await bulkUpsert('productMonthly', prows, `매출시재 품목별 출고 동기화 ${m}`);
         const rows = Object.entries(stores).map(([id, v]) => ({ id: key(id, m), storeId: id, month: m, supply: Math.round(v.supply), vat: Math.round(v.vat), total: Math.round(v.total), taxable: Math.round(v.taxable), exempt: Math.round(v.exempt), lines: v.lines, syncedAt: new Date().toISOString(), known: known.has(id) }));
         await bulkUpsert('supplyMonthly', rows, `매출시재 공급액 동기화 ${m}`);
         const unknown = rows.filter(r => !r.known).map(r => `${r.storeId}(${stores[r.storeId].name})`);
-        log(`  → 출고 ${fmt(docs)}건, ${rows.length}개 점포 저장${unknown.length ? ` · 마스터에 없는 코드: ${unknown.join(', ')}` : ''}`);
+        log(`  → 출고 ${fmt(docs)}건, ${rows.length}개 점포 · ${prows.length}개 품목 저장${unknown.length ? ` · 마스터에 없는 코드: ${unknown.join(', ')}` : ''}`);
       }
       log('완료'); toastFn('매출시재 공급액 불러오기 완료');
     } catch (err) {

@@ -28,15 +28,25 @@ export async function monthlySupply(month) {
   const [y, m] = month.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const snap = await getDocs(query(collection(db, 'sales'), where('date', '>=', `${month}-01`), where('date', '<=', `${month}-${last}`)));
-  const out = {};
+  const out = {}, prod = {};
   snap.forEach(d => {
     const r = d.data();
     if (r._deleted || !r.storeCode) return;
+    const pc = String(r.productCode || r.productName || '').trim();
+    if (pc) {
+      const p = prod[pc] || (prod[pc] = { name: r.productName || '', unit: r.unit || '', taxType: r.taxType || '', supply: 0, vat: 0, qty: 0, lines: 0, minPrice: null, maxPrice: null, stores: new Set() });
+      const amt = Number(r.outPrice) || 0, q = Number(r.outQty) || 0;
+      p.supply += amt; p.vat += Number(r.outVat) || 0; p.qty += q; p.lines++; p.stores.add(String(r.storeCode));
+      const unit = Number(r.supply) || (q ? amt / q : 0);
+      if (unit > 0) { p.minPrice = p.minPrice === null ? unit : Math.min(p.minPrice, unit); p.maxPrice = p.maxPrice === null ? unit : Math.max(p.maxPrice, unit); }
+      if (r.productName) p.name = r.productName;
+    }
     const k = String(r.storeCode).trim();
     const o = out[k] || (out[k] = { supply: 0, vat: 0, total: 0, taxable: 0, exempt: 0, lines: 0, name: r.storeName || '' });
     const sup = Number(r.outPrice) || 0;
     o.supply += sup; o.vat += Number(r.outVat) || 0; o.total += Number(r.outTotal) || 0; o.lines++;
     if (r.taxType === '면세') o.exempt += sup; else o.taxable += sup;
   });
-  return { stores: out, docs: snap.size };
+  for (const p of Object.values(prod)) p.stores = p.stores.size;
+  return { stores: out, products: prod, docs: snap.size };
 }
