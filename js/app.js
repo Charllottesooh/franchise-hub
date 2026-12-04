@@ -114,7 +114,7 @@ function render(fromData = false) {
 }
 
 /* ---------- 점포 목록 ---------- */
-const F = { q: '', region: '', status: '', disclosure: '', cFrom: '', cTo: '', aMin: '', aMax: '', yMin: '', yMax: '', ref: today(), sort: 'id', dir: 1 };
+const F = { q: '', region: '', status: '', disclosure: '', cFrom: '', cTo: '', aMin: '', aMax: '', yMin: '', yMax: '', ref: today(), sort: 'firstContractDate', dir: -1 };
 
 function enriched() {
   return state.stores.map(s => {
@@ -139,7 +139,8 @@ function filtered() {
     return true;
   }).sort((a, b) => {
     const x = a[F.sort] ?? '', y = b[F.sort] ?? '';
-    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * F.dir;
+    const c = (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ko')) * F.dir;
+    return c || ((b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));   // 같은 값이면 최근 등록 먼저
   });
 }
 
