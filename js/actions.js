@@ -1,7 +1,7 @@
 // 업무 동작: 화면 입력 → 점포/운영차수/변경이력/휴점이력 동시 갱신
-import { state, commit } from './db.js';
+import { state, commit, COLS } from './db.js';
 import { addDays, seqId } from './util.js';
-import { registerStore, findStoreByCode, updateStoreCode, markStoreDeleted } from './sijae.js';
+import { registerStore, findStoreByCode, updateStoreCode, markStoreDeleted, removeAutoStore } from './sijae.js';
 
 const tenuresOf = id => state.tenures.filter(t => t.storeId === id).sort((a, b) => a.seq - b.seq);
 const lastTenure = id => { const l = tenuresOf(id); return l[l.length - 1] || null; };
@@ -137,6 +137,20 @@ export async function renameStoreId(oldId, newId) {
     } else await syncToSijae(newId);
     return { sijae: true };
   } catch (e) { console.error(e); return { sijae: false, error: e }; }
+}
+
+// 점포 삭제 (잘못 등록·테스트용). 매출 자료가 있으면 삭제 불가 → 폐점 처리
+const SALES_COLS = ['posMonthly', 'supplyMonthly', 'annualSales', 'productMonthly'];
+const ofStore = (col, id) => (state[col] || []).filter(x => x.storeId === id || x.id.startsWith(id + '_') || (col === 'tenures' && x.id.startsWith(id + '-')));
+export function storeHasSales(id) { return SALES_COLS.some(c => ofStore(c, id).length > 0); }
+export async function deleteStore(id) {
+  if (storeHasSales(id)) throw new Error('매출 자료가 있는 점포는 삭제할 수 없습니다. 폐점 처리를 해주세요');
+  const s = state.stores.find(x => x.id === id);
+  const ops = [{ col: 'stores', id, del: true }];
+  for (const c of COLS) if (c !== 'stores') for (const x of ofStore(c, id)) ops.push({ col: c, id: x.id, del: true });
+  await commit(ops, '점포 삭제');
+  if (s?.sijaeStoreId) { try { return { sijae: await removeAutoStore(s.sijaeStoreId, id) }; } catch (e) { console.error(e); return { sijae: '확인 실패' }; } }
+  return { sijae: '연결 없음' };
 }
 
 export async function deleteRecord(col, id) { await commit([{ col, id, del: true }], '기록 삭제'); }

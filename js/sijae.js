@@ -2,7 +2,7 @@
 // ※ 매출시재 DB에는 '매장(거래처) 등록·코드 변경'만 씀. 매출·입금 등 다른 자료는 조회만
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, query, where, getDocs, doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, query, where, getDocs, doc, setDoc, serverTimestamp, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const SIJAE_CONFIG = {
   apiKey: 'AIzaSyCwczMPx-W07iuv3YCLtbymAjoPOb-xpP4',
@@ -79,6 +79,19 @@ export async function registerStore(info) {
 export async function updateStoreCode(sid, newCode, note1) {
   const db = await conn();
   await setDoc(doc(db, 'stores', String(sid)), { code: newCode, note1: note1 || '', _u: serverTimestamp() }, { merge: true });
+}
+
+// 통합관리에서 자동 등록했고 매출 자료가 없는 매장만 삭제 표시. 그 외는 그대로 둠
+export async function removeAutoStore(sid, code) {
+  const db = await conn();
+  const all = await getDocs(query(collection(db, 'stores'), where('id', '==', Number(sid))));
+  const st = all.docs[0]?.data();
+  if (!st || st._deleted) return '없음';
+  if (st.note2 !== '가맹점통합관리에서 자동 등록') return '직접 등록 매장이라 유지';
+  const sales = await getDocs(query(collection(db, 'sales'), where('storeCode', '==', st.code || code), limit(1)));
+  if (sales.docs.some(d => !d.data()._deleted)) return '매출 자료가 있어 유지';
+  await setDoc(doc(db, 'stores', String(sid)), { _deleted: true, _u: serverTimestamp() }, { merge: true });
+  return '삭제됨';
 }
 
 export async function markStoreDeleted(sid) {

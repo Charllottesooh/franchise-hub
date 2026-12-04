@@ -269,7 +269,7 @@ function renderStore(id) {
     <div class="acts no-print">
       <button class="btn" id="bEdit">기본정보 수정</button><button class="btn" id="bOwner">명의변경</button>
       <button class="btn" id="bSusp">휴점 등록</button><button class="btn danger" id="bClose">폐점 처리</button>
-      <button class="btn ${A.isTemp(s.id) ? 'primary' : 'ghost'}" id="bRename">${A.isTemp(s.id) ? '매장코드 입력' : '매장코드 변경'}</button><button class="btn ghost" onclick="window.print()">인쇄</button>
+      <button class="btn ${A.isTemp(s.id) ? 'primary' : 'ghost'}" id="bRename">${A.isTemp(s.id) ? '매장코드 입력' : '매장코드 변경'}</button><button class="btn ghost" onclick="window.print()">인쇄</button><button class="btn ghost danger" id="bDelStore">점포 삭제</button>
     </div>
   </div>
   <div class="detail-grid">
@@ -359,6 +359,16 @@ function renderStore(id) {
       ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
       ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
     openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate }, s.closeDate ? '수정 저장' : '저장')); bindForm(spec, f => A.closeStore(id, f, today()));
+  };
+  $('#bDelStore').onclick = async () => {
+    if (A.storeHasSales(id)) { alert('매출 자료가 있는 점포는 삭제할 수 없습니다.\n영업을 끝낸 점포는 "폐점 처리"를 사용해 주세요.'); return; }
+    const typed = prompt(`"${s.name}" 점포와 운영차수·변경이력·휴점이력을 모두 삭제합니다.\n(변경 기록에는 남습니다)\n\n확인하려면 점포명을 그대로 입력하세요.`);
+    if (typed === null) return;
+    if (typed.trim() !== s.name) { alert('점포명이 일치하지 않아 취소했습니다'); return; }
+    try {
+      const r = await A.deleteStore(id); location.hash = '#/list';
+      setTimeout(() => toast(`점포 삭제 완료 · 매출시재: ${r.sijae}`), 400);
+    } catch (err) { alert('삭제 실패: ' + (err.code || err.message)); }
   };
   $('#bRename').onclick = () => {
     const spec = [['newId', 'POS 매장코드', 'text', { required: true, hint: '매출시재 매장 목록의 코드도 함께 바뀝니다. 매출시재에 이미 같은 코드가 있으면 그 매장과 연결합니다' }]];
