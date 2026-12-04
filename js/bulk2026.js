@@ -41,6 +41,7 @@ function rowsOf(wb, key) {
 const blank = v => v === '' || v === null || v === undefined;
 const num = v => (blank(v) ? null : toNum(v));
 const str = v => String(v ?? '').trim();
+const nameKey = v => str(v).replace(/\s+/g, '').replace(/점$/, '');
 
 async function check(file) {
   const wb = XLSX.read(await file.arrayBuffer());
@@ -126,8 +127,16 @@ async function check(file) {
 
   // ⑤ POS 월매출
   const rp = rowsOf(wb, 'pos') || [];
+  const byName = new Map();
+  for (const st of state.stores.filter(x => !x.closeDate || x.closeDate >= FROM)) { const k = nameKey(st.name); if (k) byName.set(k, byName.has(k) ? 'DUP' : st.id); }
   rp.forEach((r, k) => {
-    const i = k + 2, id = str(r['점포ID']); let m = str(r['연월']);
+    const i = k + 2; let id = str(r['점포ID']); let m = str(r['연월']);
+    if (!hubIds.has(id) && str(r['점포명'])) {   // 코드가 없으면 점포명으로 찾기 (공백·'점' 무시)
+      const c = byName.get(nameKey(r['점포명']));
+      if (c === 'DUP') return err('POS월매출', i, `점포명 "${str(r['점포명'])}"이 여러 점포와 같아 코드를 정할 수 없음 → 점포ID 입력 필요`);
+      if (c) { id = c; R.posMatched = (R.posMatched || 0) + 1; }
+      else return err('POS월매출', i, `점포명 "${str(r['점포명'])}"과 같은 점포가 통합관리에 없음 → 점포ID 입력 필요`);
+    }
     if (r['연월'] instanceof Date) m = toYMD(r['연월']).slice(0, 7);
     m = m.replace('.', '-').replace(/^(\d{4})-(\d)$/, '$1-0$2');
     const vals = [['POS공급가액', 'posSupply'], ['POS부가세', 'posVat'], ['POS실매출액', 'posActual']].map(([c, f]) => [f, num(r[c]), r[c]]);
@@ -138,6 +147,7 @@ async function check(file) {
     for (const [f, v, raw] of vals) { if (blank(raw)) continue; if (v === null) return err('POS월매출', i, '금액이 숫자가 아님'); d[f] = v; }
     R.pos.push(d);
   });
+  if (R.posMatched) R.warns.push(`⑤ 점포ID 없이 점포명으로 찾은 행 ${R.posMatched}건`);
   const posOld = R.pos.filter(d => state.posMonthly.some(x => x.id === d.id)).length;
   if (posOld) R.warns.push(`⑤ 이미 값이 있는 점포·월 ${posOld}건은 엑셀 값으로 바뀝니다`);
   return R;
