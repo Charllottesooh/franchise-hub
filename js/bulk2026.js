@@ -50,6 +50,9 @@ async function check(file) {
   const hubIds = new Set(state.stores.map(s => s.id));
   const R = { snap, errors: [], warns: [], init: [], sales: [], bank: [], open: null, pos: [] };
   const err = (sh, i, t) => R.errors.push(`[${sh}] ${i}행: ${t}`);
+  const hubName = new Map(state.stores.map(s => [s.id, s.name]));
+  R.offList = new Map();   // 매출시재 매장 목록에 없지만 통합관리에는 있는 점포(폐점 후 삭제 등)
+  const off = (code, nm) => { if (!hubName.has(code)) return null; R.offList.set(code, hubName.get(code)); return { name: hubName.get(code) || nm, off: true }; };
 
   // ① 초기미수금
   const ri = rowsOf(wb, 'init');
@@ -61,11 +64,16 @@ async function check(file) {
       const v = num(r['미수잔액_2025-12-31']);
       if (seen.has(code)) return err('초기미수금', i, `매장코드 ${code} 중복`); seen.add(code);
       const st = sStore.get(code);
-      if (!st) { if (v === null) { R.skipInit = (R.skipInit || 0) + 1; return; } return err('초기미수금', i, `매출시재에 없는 매장코드 ${code}`); }
+      if (!st) {
+        if (v === null) { R.skipInit = (R.skipInit || 0) + 1; return; }
+        if (hubName.has(code)) { (R.skipInitList = R.skipInitList || []).push(`${hubName.get(code)}(${code}) ${fmt(v)}`); return; }
+        return err('초기미수금', i, `매출시재·통합관리 모두에 없는 매장코드 ${code}`);
+      }
       if (v === null && !blank(r['미수잔액_2025-12-31'])) return err('초기미수금', i, '금액이 숫자가 아님');
       R.init.push({ code, name: st.name, doc: st._doc, before: st.initBalance || 0, after: v ?? 0, blank: v === null });
     });
     const blanks = R.init.filter(x => x.blank).length;
+    if (R.skipInitList) R.warns.push(`① 매출시재 매장 목록에 없는 점포 ${R.skipInitList.length}곳은 초기미수금을 저장하지 않습니다: ${R.skipInitList.join(', ')}`);
     if (R.skipInit) R.warns.push(`① 매출시재에 없고 금액도 빈 매장 ${R.skipInit}곳은 건너뜁니다`);
     if (blanks) R.warns.push(`① 금액이 빈 매장 ${blanks}곳은 0원으로 저장됩니다`);
     const missing = snap.stores.filter(s => !seen.has(str(s.code)) && (s.initBalance || 0) !== 0);
@@ -81,7 +89,7 @@ async function check(file) {
     const date = toYMD(r['날짜']);
     if (!date) return err('매출', i, '날짜 형식 오류');
     if (date < FROM || date > TO) return err('매출', i, `${date}는 업로드 기간(${FROM}~${TO}) 밖`);
-    const st = sStore.get(code); if (!st) return err('매출', i, `매출시재에 없는 매장코드 ${code || '(빈칸)'}`);
+    const st = sStore.get(code) || off(code, str(r['매장명'])); if (!st) return err('매출', i, `매출시재·통합관리 모두에 없는 매장코드 ${code || '(빈칸)'}`);
     const price = num(r['출고공급가액']) ?? 0, vat = num(r['출고부가세']) ?? 0;
     let total = num(r['출고합계금액']); if (total === null) total = price + vat;
     if (!total && !price) { if (!(num(r['출고수량']) ?? 0)) { R.zeroSales = (R.zeroSales || 0) + 1; return; } return err('매출', i, '금액이 없음'); }
@@ -110,7 +118,7 @@ async function check(file) {
     if (inAmt && outAmt) return err('통장거래', i, '입금과 출금은 한 줄에 하나만');
     const type = str(r['비고유형']) || (inAmt ? '기타 입금' : '출금');
     let st = null;
-    if (code) { st = sStore.get(code); if (!st) return err('통장거래', i, `매출시재에 없는 가맹점코드 ${code}`); }
+    if (code) { st = sStore.get(code) || off(code, str(r['가맹점명'])); if (!st) return err('통장거래', i, `매출시재·통합관리 모두에 없는 가맹점코드 ${code}`); }
     if (type === '가맹점 입금' && !code) return err('통장거래', i, '가맹점 입금은 가맹점코드 필수');
     R.bank.push({ date, storeCode: code, storeName: st?.name || str(r['가맹점명']), noteType: type, inAmt, outAmt, detail: str(r['상세내역']), note: str(r['비고']) });
   });
@@ -135,6 +143,8 @@ async function check(file) {
       R.warns.push(`④ ${ACC.code} 잔액 ${fmt(acc.curAmt || 0)}원은 2026-05-31 기준 그대로 둡니다. 2026-05-31에 "기초잔액 맞춤" ${net >= 0 ? '출금' : '입금'} ${fmt(Math.abs(net))}원 1건을 넣어 1~5월 업로드분을 상계합니다 (6/1 이후 잔액 변동 없음, 미수금 영향 없음)`);
     }
   }
+
+  if (R.offList.size) R.warns.push(`매출시재 매장 목록에 없는 점포 ${R.offList.size}곳(폐점 후 삭제 등)의 매출·입금은 저장하지만 매출시재 미수금 화면에는 나오지 않습니다 (통합관리 공급매출 집계에는 반영): ${[...R.offList].map(([c, n]) => `${n}(${c})`).join(', ')}`);
 
   // 5/31 대조: 2025-12-31 미수 + 1~5월 매출 − 1~5월 입금 = 지금 초기미수금(5/31 기준)이어야 함
   if (R.init.length) {
