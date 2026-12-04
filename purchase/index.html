@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<!-- saved from url=(0040)https://charllottesooh.github.io/my-erp/ -->
+<html lang="ko"><head>
+<!-- 가맹점통합관리: 로그인한 계정만 열람 -->
+<style>html.hubgate body{visibility:hidden}#hubBack{position:fixed;left:14px;bottom:14px;z-index:2147483000;background:#C8102E;color:#fff;font:600 13px 'Pretendard',sans-serif;padding:9px 14px;border-radius:20px;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.2)}#hubBack:hover{background:#A50D25}@media print{#hubBack{display:none}}</style>
+<script>document.documentElement.classList.add('hubgate');</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+const auth = getAuth(initializeApp({ apiKey: 'AIzaSyDLy5Di4cxl7TDGfhTIAjFm_jM9l3jC16A', authDomain: 'twotwo-franchise.firebaseapp.com', projectId: 'twotwo-franchise', appId: '1:173837987439:web:e87430b9123fea9c35a79a' }));
+onAuthStateChanged(auth, u => {
+  if (u && u.uid === 'vkdIc3V9RtYzuh0cu9gTOxZaSOA2') document.documentElement.classList.remove('hubgate');
+  else location.replace('../?next=' + encodeURIComponent(location.pathname));
+});
+</script>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>거래관리시스템 v4.0</title>
+
+<!-- PWA: 앱으로 설치 -->
+<meta name="theme-color" content="#0a0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="일일결제">
+<meta name="application-name" content="일일결제">
+<meta name="format-detection" content="telephone=no">
+
+<!-- 아이콘: 그린 그라데이션 (카드/영수증 모티프) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='50%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%2384cc16'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='%230a0d12'/%3E%3Crect x='34' y='48' width='112' height='74' rx='10' fill='url(%23g)'/%3E%3Crect x='34' y='58' width='112' height='14' fill='%230a0d12' opacity='0.5'/%3E%3Crect x='42' y='100' width='48' height='3' rx='1' fill='rgba(255,255,255,0.5)'/%3E%3Crect x='42' y='108' width='32' height='3' rx='1' fill='rgba(255,255,255,0.3)'/%3E%3Ccircle cx='128' cy='106' r='8' fill='rgba(255,255,255,0.25)'/%3E%3Crect x='50' y='130' width='80' height='22' rx='4' fill='url(%23g)' opacity='0.4'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='50%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%2384cc16'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='%230a0d12'/%3E%3Crect x='34' y='48' width='112' height='74' rx='10' fill='url(%23g)'/%3E%3Crect x='34' y='58' width='112' height='14' fill='%230a0d12' opacity='0.5'/%3E%3Crect x='42' y='100' width='48' height='3' rx='1' fill='rgba(255,255,255,0.5)'/%3E%3Crect x='42' y='108' width='32' height='3' rx='1' fill='rgba(255,255,255,0.3)'/%3E%3Ccircle cx='128' cy='106' r='8' fill='rgba(255,255,255,0.25)'/%3E%3Crect x='50' y='130' width='80' height='22' rx='4' fill='url(%23g)' opacity='0.4'/%3E%3C/svg%3E">
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22%EA%B1%B0%EB%9E%98%EA%B4%80%EB%A6%AC%EC%8B%9C%EC%8A%A4%ED%85%9C%22%2C%22short_name%22%3A%22%EC%9D%BC%EC%9D%BC%EA%B2%B0%EC%A0%9C%22%2C%22start_url%22%3A%22.%22%2C%22scope%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22any%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%230a0d12%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%253D%2527http%253A%252F%252Fwww.w3.org%252F2000%252Fsvg%2527%2520viewBox%253D%25270%25200%2520180%2520180%2527%253E%253Crect%2520width%253D%2527180%2527%2520height%253D%2527180%2527%2520rx%253D%252740%2527%2520fill%253D%2527%252322c55e%2527%252F%253E%253C%252Fsvg%253E%22%2C%22sizes%22%3A%22180x180%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --pri:#1a56db;--prl:#e8f0fe;--prd:#0f3a9a;
+  --ok:#0d9f6e;--okl:#e6f9f1;
+  --err:#e02424;--erl:#fde8e8;
+  --wrn:#c27803;--wrl:#fdf6e3;
+  --sid:#0f172a;--si2:#1e293b;
+  --bg:#f8fafc;--ca:#fff;--bd:#e2e8f0;
+  --tx:#1e293b;--mu:#64748b;--lt:#94a3b8;
+  --r:8px;--r2:12px
+}
+body{font-family:'Segoe UI',-apple-system,sans-serif;background:var(--bg);color:var(--tx);font-size:14px;line-height:1.5;min-height:100vh}
+#login-screen{display:none}
+.lbox{background:#fff;border-radius:20px;padding:40px;width:340px}
+.llg{text-align:center;margin-bottom:26px}
+.llg h1{font-size:18px;font-weight:900;color:#0f172a;margin-bottom:3px}
+.llg span{font-size:11px;color:var(--mu)}
+.lerr{background:var(--erl);color:#991b1b;border:1px solid #fca5a5;border-radius:var(--r);padding:9px 13px;font-size:12px;margin-bottom:12px;display:none}
+.app{display:flex;min-height:100vh}
+.sidebar{width:218px;background:var(--sid);flex-shrink:0;display:flex;flex-direction:column}
+.slogo{padding:15px 16px;border-bottom:1px solid #1e293b}
+.slogo h1{color:#fff;font-size:13px;font-weight:800}
+.slogo span{color:#60a5fa;font-size:10px;display:block;margin-top:2px}
+.snav{flex:1;padding:8px 0;overflow-y:auto}
+.nsec{padding:9px 16px 3px;font-size:10px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.7px}
+.ni{display:flex;align-items:center;gap:8px;padding:7px 16px;cursor:pointer;color:var(--lt);font-size:12px;transition:all .15s;border-left:3px solid transparent}
+.ni:hover{background:var(--si2);color:#e2e8f0}
+.ni.active{background:var(--si2);color:#fff;border-left-color:#3b82f6}
+.nico{width:14px;text-align:center;font-size:13px}
+.sbot{padding:12px 16px;border-top:1px solid #1e293b}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.topbar{background:var(--ca);border-bottom:1px solid var(--bd);padding:0 18px;height:50px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.tbtl{font-size:14px;font-weight:800}
+.tba{display:flex;gap:5px;align-items:center}
+.content{flex:1;overflow-y:auto;padding:18px}
+.btn{display:inline-flex;align-items:center;gap:4px;padding:6px 11px;border-radius:var(--r);font-size:12px;font-weight:700;cursor:pointer;border:1px solid transparent;transition:all .15s;white-space:nowrap;font-family:inherit}
+.bp{background:var(--pri);color:#fff;border-color:var(--pri)}.bp:hover{background:var(--prd)}
+.bs{background:var(--ca);color:var(--tx);border-color:var(--bd)}.bs:hover{background:var(--bg)}
+.bok{background:var(--ok);color:#fff}.bok:hover{background:#065f46}
+.ber{background:var(--err);color:#fff;font-size:11px;padding:4px 8px}
+.bw{background:var(--wrn);color:#fff}
+.bgh{background:none;border:1px solid var(--bd);color:var(--mu)}.bgh:hover{background:var(--bg)}
+.card{background:var(--ca);border:1px solid var(--bd);border-radius:var(--r2)}
+.ch{padding:11px 15px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.ct{font-size:13px;font-weight:800}
+.cb{padding:15px}
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin-bottom:15px}
+.sc{background:var(--ca);border:1px solid var(--bd);border-radius:var(--r2);padding:12px 15px}
+.sl{font-size:11px;color:var(--mu);margin-bottom:3px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.sv{font-size:18px;font-weight:800}
+.sv.bl{color:var(--pri)}.sv.gn{color:var(--ok)}.sv.rd{color:var(--err)}.sv.og{color:var(--wrn)}
+.sdiff{font-size:10px;color:var(--mu);margin-top:2px}
+.fg{display:flex;flex-direction:column;gap:4px}
+.fl{font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.4px}
+.fi,.fs,.fta{border:1px solid var(--bd);border-radius:6px;padding:7px 10px;font-size:13px;color:var(--tx);background:var(--ca);width:100%;outline:none;font-family:inherit}
+.fi:focus,.fs:focus,.fta:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(26,86,219,.1)}
+.fta{resize:vertical;min-height:60px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead{background:#f8fafc}
+th{padding:8px 10px;text-align:left;font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--bd)}
+td{padding:9px 10px;border-bottom:1px solid var(--bd);color:var(--tx);vertical-align:middle}
+tbody tr:hover{background:#f8fafc}
+tbody tr:last-child td{border-bottom:none}
+.tr{text-align:right}.tc{text-align:center}
+.badge{display:inline-flex;align-items:center;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:700}
+.bbl{background:var(--prl);color:#0f3a9a}.bgn{background:var(--okl);color:#065f46}.brd{background:var(--erl);color:#991b1b}.bog{background:var(--wrl);color:#92400e}.bgy{background:#f1f5f9;color:var(--mu)}
+.abl{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:var(--r);font-size:12px;font-weight:600;margin-bottom:6px;width:100%}
+.a-rd{background:var(--erl);color:#991b1b;border:1px solid #fca5a5}
+.a-og{background:var(--wrl);color:#92400e;border:1px solid #fcd34d}
+.a-gn{background:var(--okl);color:#065f46;border:1px solid #6ee7b7}
+.moverlay{position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow-y:auto}
+.modal{background:var(--ca);border-radius:16px;width:100%}
+.msm{max-width:430px}.mmd{max-width:600px}.mlg{max-width:820px}
+.mh{padding:15px 20px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--ca);z-index:1;border-radius:16px 16px 0 0}
+.mt2{font-size:14px;font-weight:800}
+.mb2{padding:20px}
+.mf{padding:12px 20px;border-top:1px solid var(--bd);display:flex;justify-content:flex-end;gap:6px}
+.xbtn{background:none;border:none;cursor:pointer;font-size:20px;color:var(--mu);line-height:1;padding:2px;font-family:inherit}
+.fbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:13px;background:var(--ca);border:1px solid var(--bd);border-radius:var(--r2);padding:9px 13px}
+.fbar label{font-size:11px;font-weight:700;color:var(--mu);white-space:nowrap}
+.fbar input[type=date],.fbar input[type=month]{border:1px solid var(--bd);border-radius:6px;padding:5px 8px;font-size:11px;color:var(--tx);background:var(--ca);outline:none;font-family:inherit}
+.fbar input:focus{border-color:var(--pri)}
+.qbtns{display:flex;gap:3px;flex-wrap:wrap}
+.qbtn{padding:4px 8px;border:1px solid var(--bd);border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;background:var(--ca);color:var(--mu);transition:all .15s;font-family:inherit}
+.qbtn:hover{background:var(--prl);color:var(--pri);border-color:var(--pri)}
+.qbtn.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.itab{width:100%;border-collapse:collapse;font-size:12px;margin-top:5px}
+.itab th{background:#f8fafc;padding:6px 7px;text-align:left;font-size:10px;font-weight:700;color:var(--mu);border:1px solid var(--bd)}
+.itab td{padding:4px 5px;border:1px solid var(--bd)}
+.itab input,.itab select{border:none;background:transparent;font-size:12px;width:100%;outline:none;padding:2px 3px;color:var(--tx);font-family:inherit}
+.itab input:focus,.itab select:focus{background:var(--prl);border-radius:3px}
+.itr-t{background:#f0f7ff;font-weight:700}
+.tiv{border:2px solid #000;font-size:11px;color:#000;background:#fff;max-width:780px;margin:0 auto}
+.tiv-ttl{text-align:center;font-size:17px;font-weight:900;padding:7px;border-bottom:1px solid #000;letter-spacing:2px}
+.tiv-grid{display:grid;grid-template-columns:1fr 1fr}
+.tiv-row{display:flex;border-bottom:1px solid #ccc;min-height:21px}
+.tiv-row:last-child{border-bottom:none}
+.tiv-k{background:#f5f5f5;padding:3px 6px;width:74px;flex-shrink:0;font-weight:700;display:flex;align-items:center;font-size:10px;border-right:1px solid #ccc}
+.tiv-v{padding:3px 6px;flex:1;display:flex;align-items:center;font-size:10px}
+.gs-s{display:flex;align-items:center;gap:8px;padding:9px 13px;border-radius:var(--r);font-size:12px;font-weight:700;margin-bottom:8px}
+.gs-ok{background:var(--okl);color:#065f46;border:1px solid #6ee7b7}
+.gs-er{background:var(--erl);color:#991b1b;border:1px solid #fca5a5}
+.gs-wn{background:var(--wrl);color:#92400e;border:1px solid #fcd34d}
+.sync-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.tabs{display:flex;border-bottom:1px solid var(--bd);margin-bottom:14px}
+.tab{padding:8px 13px;cursor:pointer;font-size:12px;font-weight:700;color:var(--mu);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab:hover{color:var(--tx)}
+.tab.active{color:var(--pri);border-bottom-color:var(--pri)}
+.g2{display:grid;gap:11px}
+.g22{grid-template-columns:1fr 1fr}
+.g23{grid-template-columns:1fr 1fr 1fr}
+.g24{grid-template-columns:1fr 1fr 1fr 1fr}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
+.flex{display:flex}.gap6{gap:6px}.gap8{gap:8px}.gap12{gap:12px}.aic{align-items:center}.jb{justify-content:space-between}.f1{flex:1}.fw{flex-wrap:wrap}
+.bold{font-weight:700}.tmuted{color:var(--mu)}.tsm{font-size:11px}
+.progress-bar{height:5px;background:#e2e8f0;border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:var(--pri);border-radius:3px;transition:width .3s}
+/* 온라인 배지 */
+.online-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:#e6f9f1;border:1px solid #6ee7b7;border-radius:20px;font-size:11px;font-weight:700;color:#065f46}
+.online-dot{width:7px;height:7px;border-radius:50%;background:#0d9f6e;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@media(max-width:768px){.sidebar{width:50px}.slogo h1,.slogo span,.ni span,.nsec,.sbot span{display:none}.sgrid{grid-template-columns:repeat(2,1fr)}.g22,.g23,.g24{grid-template-columns:1fr}}
+@media print{.sidebar,.topbar,.no-print,.fbar{display:none!important}.content{padding:0}body{background:#fff}}
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div id="login-screen" style="display:none">
+  <div class="lbox">
+    <div class="llg">
+      <div style="width:52px;height:52px;background:#0f172a;border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:24px">📊</div>
+      <h1>거래관리시스템</h1>
+      <span>Trade Management ERP v4.0</span>
+    </div>
+    <div class="lerr" id="lerr">아이디 또는 비밀번호가 올바르지 않습니다.</div>
+    <div class="fg" style="margin-bottom:11px">
+      <label class="fl">아이디</label>
+      <input class="fi" id="lid" value="admin" onkeydown="if(event.key===&#39;Enter&#39;)document.getElementById(&#39;lpw&#39;).focus()">
+    </div>
+    <div class="fg" style="margin-bottom:18px">
+      <label class="fl">비밀번호</label>
+      <input class="fi" id="lpw" type="password" value="1234" onkeydown="if(event.key===&#39;Enter&#39;)doLogin()">
+    </div>
+    <button class="btn bp" style="width:100%;justify-content:center;padding:10px;font-size:13px" onclick="doLogin()">로그인</button>
+    <div style="margin-top:14px;padding:9px;background:#f8fafc;border-radius:var(--r);font-size:11px;color:var(--mu);text-align:center">
+      기본 계정: admin / 1234 &nbsp;·&nbsp; 설정에서 변경 가능
+    </div>
+  </div>
+</div>
+
+<!-- 앱 본체 -->
+<div class="app" id="erp" style="display:flex">
+<div class="sidebar">
+  <div class="slogo">
+    <h1>거래관리시스템</h1>
+    <span>v4.0 · GitHub Pages</span>
+  </div>
+  <nav class="snav">
+    <div class="nsec">메인</div>
+    <div class="ni active" data-p="dash" onclick="go(&#39;dash&#39;)"><span class="nico">📊</span><span>대시보드</span></div>
+    <div class="nsec">거래입력</div>
+    <div class="ni" data-p="partners" onclick="go(&#39;partners&#39;)"><span class="nico">🏢</span><span>거래처관리</span></div>
+    <div class="ni" data-p="tx" onclick="go(&#39;tx&#39;)"><span class="nico">📋</span><span>거래내역</span></div>
+    <div class="ni" data-p="pay" onclick="go(&#39;pay&#39;)"><span class="nico">💳</span><span>지급내역</span></div>
+    <div class="nsec">조회/분석</div>
+    <div class="ni" data-p="recv" onclick="go(&#39;recv&#39;)"><span class="nico">💰</span><span>미수금현황</span></div>
+    <div class="ni" data-p="stats" onclick="go(&#39;stats&#39;)"><span class="nico">📈</span><span>통계/차트</span></div>
+    <div class="ni" data-p="istat" onclick="go(&#39;istat&#39;)"><span class="nico">📦</span><span>품목통계</span></div>
+    <div class="nsec">문서출력</div>
+    <div class="ni" data-p="stmt" onclick="go(&#39;stmt&#39;)"><span class="nico">📄</span><span>월별 명세서</span></div>
+    <div class="ni" data-p="taxinv" onclick="go(&#39;taxinv&#39;)"><span class="nico">🧾</span><span>세금계산서</span></div>
+    <div class="ni" data-p="alerts" onclick="go(&#39;alerts&#39;)"><span class="nico">🔔</span><span>미수금알림</span></div>
+    <div class="nsec">데이터</div>
+    <div class="ni" data-p="gsheets" onclick="go(&#39;gsheets&#39;)"><span class="nico">🔗</span><span>Google Sheets</span></div>
+    <div class="ni" onclick="doExport()"><span class="nico">📤</span><span>엑셀저장</span></div>
+    <div class="ni" onclick="trigImp()"><span class="nico">📥</span><span>불러오기</span></div>
+    <div class="ni" data-p="settings" onclick="go(&#39;settings&#39;)"><span class="nico">⚙</span><span>설정</span></div>
+  </nav>
+  <div class="sbot">
+    <div style="font-size:11px;color:var(--lt);margin-bottom:7px" id="udisp">admin</div>
+    <button class="btn bgh" style="width:100%;justify-content:center;font-size:11px;color:var(--lt);border-color:#1e293b" onclick="doLogout()">로그아웃</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div class="tbtl" id="ptitle">대시보드</div>
+    <div class="tba">
+      <span id="sync-status" style="font-size:11px;color:var(--mu)"></span>
+      <span id="adot" style="background: var(--err); color: rgb(255, 255, 255); font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; cursor: pointer;" onclick="go(&#39;alerts&#39;)">알림 7</span>
+      <span id="pdisp" style="font-size:11px;color:var(--mu);padding:0 5px">📅 전체</span>
+      <button class="btn bs no-print" style="font-size:11px;padding:5px 9px" onclick="window.print()">🖨 인쇄</button>
+      <button class="btn bs no-print" style="font-size:11px;padding:5px 9px" onclick="doExport()">📤 엑셀</button>
+      <input type="file" id="impf" accept=".xlsx,.xls" style="display:none" onchange="handleImp(event)">
+    </div>
+  </div>
+  <div class="content" id="pcont"></div>
+<div id="mc"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ═══ DB ═══
+let DB={partners:[],transactions:[],payments:[],items:{},settings:{
+  id:'admin',pw:'1234',
+  company:'(주)거래관리시스템',biz_no:'000-00-00000',rep:'홍길동',addr:'서울특별시 강남구',
+  thr:500000,
+  gs_key:'',gs_id:'',gs_range:'거래내역!A1',gs_auto:false,gs_interval:30
+}};
+let CHARTS=[];let PER={mode:'all',from:'',to:''};
+let PAGE='dash';let PF='';let SQ='';let TXI=[];let TXPID='';
+let GS_TIMER=null;
+
+function ldDB(){
+  try{
+    const s=localStorage.getItem('erpv4_gh');
+    if(s){
+      const parsed=JSON.parse(s);
+      DB=parsed;
+    }
+  }catch(e){console.log('DB load error:',e);}
+  if(!DB.items)DB.items={};
+  if(!DB.settings)DB.settings={};
+  if(!DB.settings.id)DB.settings.id='admin';
+  if(!DB.settings.pw)DB.settings.pw='1234';
+  if(!DB.settings.company)DB.settings.company='(주)거래관리시스템';
+  if(!DB.settings.biz_no)DB.settings.biz_no='000-00-00000';
+  if(!DB.settings.rep)DB.settings.rep='홍길동';
+  if(!DB.settings.addr)DB.settings.addr='서울특별시 강남구';
+  if(!DB.settings.thr)DB.settings.thr=500000;
+  if(!DB.settings.gs_key)DB.settings.gs_key='';
+  if(!DB.settings.gs_id)DB.settings.gs_id='';
+  if(!DB.settings.gs_range)DB.settings.gs_range='거래내역!A1';
+  if(!DB.settings.gs_auto)DB.settings.gs_auto=false;
+  if(!DB.settings.gs_interval)DB.settings.gs_interval=30;
+}
+function svDB(){
+  let ok=true;
+  try{localStorage.setItem('erpv4_gh',JSON.stringify(DB));}catch(e){console.log('DB save error:',e);ok=false;}
+  fbSaveDebounced();
+  return ok;
+}
+
+function seed(){
+  if(DB.partners.length>0)return;
+  DB.partners=[
+    {id:'p1',name:'(주)한국물산',contact:'김대표',phone:'02-1234-5678',email:'korea@mail.com',biz_no:'123-45-67890',addr:'서울 강남구',initial_receivable:500000},
+    {id:'p2',name:'대한유통',contact:'이사장',phone:'031-222-3333',email:'daihan@mail.com',biz_no:'234-56-78901',addr:'경기 성남시',initial_receivable:0},
+    {id:'p3',name:'서울무역(주)',contact:'박부장',phone:'02-9876-5432',email:'seoul@mail.com',biz_no:'345-67-89012',addr:'서울 마포구',initial_receivable:1200000},
+  ];
+  DB.items={p1:['사과','배','감귤','포도'],p2:['노트북','마우스','키보드'],p3:['철강판','파이프','앵글']};
+  const D=(y,m,d)=>`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  DB.transactions=[
+    {id:'t1',date:D(2025,1,10),partner_id:'p1',items:[{name:'사과',qty:100,price:1500,tax_type:'exclusive',supply:150000,tax:15000,total:165000},{name:'배',qty:50,price:2000,tax_type:'exclusive',supply:100000,tax:10000,total:110000}],supply_total:250000,tax_total:25000,grand_total:275000,memo:''},
+    {id:'t2',date:D(2025,1,15),partner_id:'p2',items:[{name:'노트북',qty:2,price:1100000,tax_type:'inclusive',supply:2000000,tax:200000,total:2200000}],supply_total:2000000,tax_total:200000,grand_total:2200000,memo:'긴급납품'},
+    {id:'t3',date:D(2025,3,8),partner_id:'p2',items:[{name:'마우스',qty:20,price:35000,tax_type:'exclusive',supply:700000,tax:70000,total:770000}],supply_total:700000,tax_total:70000,grand_total:770000,memo:''},
+    {id:'t4',date:D(2025,4,18),partner_id:'p1',items:[{name:'사과',qty:150,price:1600,tax_type:'exclusive',supply:240000,tax:24000,total:264000},{name:'감귤',qty:100,price:900,tax_type:'exclusive',supply:90000,tax:9000,total:99000}],supply_total:330000,tax_total:33000,grand_total:363000,memo:'4월정기'},
+  ];
+  DB.payments=[
+    {id:'py1',date:D(2025,1,12),partner_id:'p1',amount:100000,method:'transfer',memo:'1월 1차'},
+    {id:'py2',date:D(2025,1,17),partner_id:'p2',amount:1000000,method:'card',memo:'카드'},
+    {id:'py3',date:D(2025,4,20),partner_id:'p2',amount:800000,method:'transfer',memo:'4월분'},
+  ];
+  svDB();
+}
+ldDB();
+
+// ═══ HELPERS ═══
+const fmt=n=>Number(n||0).toLocaleString('ko-KR');
+const gid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const gP=id=>DB.partners.find(p=>p.id===id);
+const gPN=id=>{const p=gP(id);return p?p.name:'-'};
+const TAX={exclusive:'별도',inclusive:'포함',free:'면세'};
+const TAXF={exclusive:'부가세 별도',inclusive:'부가세 포함',free:'면세'};
+const PM={transfer:'계좌이체',cash:'현금',card:'카드',refund:'환불',return:'반환'};
+const PBG={transfer:'bbl',cash:'bgn',card:'bog',refund:'brd',return:'bgy'};
+const PC=['#1a56db','#0d9f6e','#c27803','#e02424','#6b21a8','#0891b2','#be185d','#065f46'];
+
+function getBal(pid){
+  const p=gP(pid);const ini=p?p.initial_receivable||0:0;
+  const s=DB.transactions.filter(t=>t.partner_id===pid).reduce((a,t)=>a+(t.grand_total||0),0);
+  const pd=DB.payments.filter(py=>py.partner_id===pid).reduce((a,py)=>a+(py.amount||0),0);
+  return ini+s-pd;
+}
+function calcI(qty,price,tt){
+  qty=parseFloat(qty)||0;price=parseFloat(price)||0;
+  if(tt==='inclusive'){const tot=qty*price;const tax=Math.round(tot/11);return{supply:tot-tax,tax,total:tot};}
+  if(tt==='exclusive'){const sup=qty*price;const tax=Math.round(sup*.1);return{supply:sup,tax,total:sup+tax};}
+  return{supply:qty*price,tax:0,total:qty*price};
+}
+function flP(list){
+  if(!PER.from&&!PER.to)return list;
+  return list.filter(x=>{if(PER.from&&x.date<PER.from)return false;if(PER.to&&x.date>PER.to)return false;return true;});
+}
+
+// ═══ LOGIN ═══
+function doLogin(){
+  const id=document.getElementById('lid').value.trim();
+  const pw=document.getElementById('lpw').value;
+  const storedId=DB.settings.id||'admin';
+  const storedPw=DB.settings.pw||'1234';
+  const ok=(id===storedId&&pw===storedPw)||(id==='admin'&&pw==='1234');
+  if(ok){
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('erp').style.display='flex';
+    document.getElementById('udisp').textContent=id;
+    go('dash');chkAlerts();
+    if(DB.settings.gs_auto&&DB.settings.gs_key&&DB.settings.gs_id)startGSSync();
+  }else{
+    const e=document.getElementById('lerr');e.style.display='block';
+    document.getElementById('lpw').value='';
+    setTimeout(()=>e.style.display='none',3000);
+  }
+}
+function doLogout(){
+  stopGSSync();
+  document.getElementById('erp').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('lpw').value='';
+}
+
+const GS_SCRIPT_URL='https://script.google.com/macros/s/AKfycbz5BEUCCFISEVUxsvJxBkAbyNoA8meSq-oggNN-0MUrNZdpf-gPCND5mDVPrEkfKkpObA/exec';
+
+function startGSSync(){
+  stopGSSync();
+  const s=DB.settings;
+  const ms=(s.gs_interval||30)*60*1000;
+  updSS('🟡','첫 동기화 중...');
+  gsSyncNow();
+  GS_TIMER=setInterval(gsSyncNow, ms);
+}
+function stopGSSync(){
+  if(GS_TIMER){clearInterval(GS_TIMER);GS_TIMER=null;}
+  updSS('','');
+}
+function updSS(dot,msg){
+  const el=document.getElementById('sync-status');if(!el)return;
+  const colors={'🟢':'#0d9f6e','🟡':'#c27803','🔴':'#e02424','⚪':'#94a3b8'};
+  el.innerHTML=msg?`<span class="sync-dot" style="background:${colors[dot]||'#94a3b8'}"></span>${msg}`:'';
+}
+function autoBackup(){gsSyncNow();}
+
+async function gsSyncNow(){
+  updSS('🟡','구글시트 동기화 중...');
+  try{
+    const payload={
+      '거래처':[
+        ['거래처명','사업자번호','담당자','연락처','이메일','기초미수금','현재미수금'],
+        ...DB.partners.map(p=>[p.name,p.biz_no||'',p.contact||'',p.phone||'',p.email||'',p.initial_receivable||0,getBal(p.id)])
+      ],
+      '거래내역':[['날짜','거래처','품목','규격','부가세','수량','단가','공급가액','세액','합계','비고']],
+      '지급내역':[
+        ['날짜','거래처','지급방법','금액','비고'],
+        ...DB.payments.map(py=>[py.date,gPN(py.partner_id),PM[py.method]||py.method,py.amount,py.memo||''])
+      ],
+      '미수금현황':[
+        ['거래처','기초미수금','총매입','총지급','현재미수금'],
+        ...DB.partners.map(p=>{
+          const s=DB.transactions.filter(t=>t.partner_id===p.id).reduce((a,t)=>a+t.grand_total,0);
+          const pd=DB.payments.filter(py=>py.partner_id===p.id).reduce((a,py)=>a+py.amount,0);
+          return[p.name,p.initial_receivable||0,s,pd,getBal(p.id)];
+        })
+      ]
+    };
+    DB.transactions.forEach(t=>t.items.forEach((item,i)=>{
+      payload['거래내역'].push([t.date,gPN(t.partner_id),item.name,item.spec||'',TAXF[item.tax_type],item.qty,item.price,item.supply,item.tax,item.total,i===0?t.memo||'':'']);
+    }));
+
+    const res=await fetch(GS_SCRIPT_URL,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify(payload)
+    });
+    const d=await res.json();
+    const now=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+    if(d.status==='success'){
+      updSS('🟢',`동기화 완료 ${now}`);
+    } else {
+      updSS('🔴','오류: '+(d.msg||'알 수 없음'));
+    }
+  }catch(err){
+    updSS('🔴','연결 실패: '+err.message);
+  }
+}
+
+// ═══ 백업 함수 ═══
+async function gsPushAll(){
+  showGSR('wn','⏳ 구글시트에 동기화 중...');
+  await gsSyncNow();
+  const el=document.getElementById('gsr');
+  const ss=document.getElementById('sync-status');
+  if(el&&ss)el.innerHTML=`<div class="gs-s gs-ok">${ss.innerHTML} — 구글시트에 저장되었습니다</div>`;
+}
+async function gsTest(){
+  showGSR('wn','⏳ 연결 테스트 중...');
+  try{
+    const res=await fetch(GS_SCRIPT_URL);
+    const d=await res.json();
+    if(d.status==='ok')showGSR('ok','✅ 구글시트 연결 정상! Apps Script가 작동 중입니다.');
+    else showGSR('er','❌ 응답 오류: '+JSON.stringify(d));
+  }catch(err){showGSR('er','❌ 연결 실패: '+err.message);}
+}
+
+
+// ═══ ALERTS ═══
+function chkAlerts(){
+  const over=DB.partners.filter(p=>getBal(p.id)>DB.settings.thr).length;
+  const el=document.getElementById('adot');
+  if(el){if(over>0){el.style.display='';el.textContent=`알림 ${over}`;}else el.style.display='none';}
+}
+
+// ═══ NAVIGATION ═══
+const TITLES={dash:'대시보드',partners:'거래처관리',tx:'거래내역',pay:'지급내역',recv:'미수금현황',stats:'통계/차트',istat:'품목통계',stmt:'월별 명세서',taxinv:'세금계산서',alerts:'미수금알림',gsheets:'Google Sheets 연동',settings:'설정',pdetail:'거래처 상세'};
+
+function go(page,pid){
+  PAGE=page;if(pid!==undefined)PF=pid;
+  document.querySelectorAll('.ni').forEach(e=>e.classList.remove('active'));
+  document.querySelector(`.ni[data-p="${page}"]`)?.classList.add('active');
+  document.getElementById('ptitle').textContent=TITLES[page]||page;
+  dCharts();rc();updPD();
+}
+function dCharts(){CHARTS.forEach(c=>{try{c.destroy();}catch(e){}});CHARTS=[];}
+function rc(){
+  const el=document.getElementById('pcont');
+  const R={dash:rDash,partners:rPartners,tx:rTx,pay:rPay,recv:rRecv,stats:rStats,istat:rIStat,stmt:rStmt,taxinv:rTaxInv,alerts:rAlerts,gsheets:rGSheets,settings:rSettings,pdetail:()=>rPDetail(PF)};
+  el.innerHTML=(R[PAGE]||rDash)();
+  if(PAGE==='stats')setTimeout(bCharts,80);
+  if(PAGE==='istat')setTimeout(bIChart,80);
+}
+
+// ═══ PERIOD ═══
+function setPer(mode){
+  const now=new Date();const y=now.getFullYear(),m=now.getMonth()+1;
+  PER.mode=mode;
+  const map={month:[`${y}-${String(m).padStart(2,'0')}-01`,`${y}-${String(m).padStart(2,'0')}-${new Date(y,m,0).getDate()}`],q1:[`${y}-01-01`,`${y}-03-31`],q2:[`${y}-04-01`,`${y}-06-30`],q3:[`${y}-07-01`,`${y}-09-30`],q4:[`${y}-10-01`,`${y}-12-31`],year:[`${y}-01-01`,`${y}-12-31`],prev:[`${y-1}-01-01`,`${y-1}-12-31`]};
+  if(map[mode]){[PER.from,PER.to]=map[mode];}else{PER.from='';PER.to='';}
+  const f=document.getElementById('fdf'),t=document.getElementById('fdt');
+  if(f)f.value=PER.from;if(t)t.value=PER.to;
+  updPD();rc();
+}
+function updPD(){
+  const el=document.getElementById('pdisp');if(!el)return;
+  el.textContent=PER.from&&PER.to?`📅 ${PER.from} ~ ${PER.to}`:'📅 전체';
+}
+function rFBar(){
+  return`<div class="fbar no-print">
+    <label>기간</label>
+    <div class="qbtns">${['all:전체','month:이번달','q1:1분기','q2:2분기','q3:3분기','q4:4분기','year:올해','prev:전년'].map(s=>{const[k,v]=s.split(':');return`<button class="qbtn ${PER.mode===k?'on':''}" onclick="setPer('${k}')">${v}</button>`;}).join('')}</div>
+    <input type="date" id="fdf" value="${PER.from}" onchange="PER.from=this.value;PER.mode='custom';updPD();rc()">
+    <span style="color:var(--mu);font-size:11px">~</span>
+    <input type="date" id="fdt" value="${PER.to}" onchange="PER.to=this.value;PER.mode='custom';updPD();rc()">
+    <button class="btn bgh" style="font-size:11px;padding:4px 7px" onclick="PER={mode:'all',from:'',to:''};updPD();rc()">초기화</button>
+  </div>`;
+}
+
+// ═══ DASHBOARD ═══
+function rDash(){
+  const fT=flP(DB.transactions);const fP=flP(DB.payments);
+  const sales=fT.reduce((s,t)=>s+(t.grand_total||0),0);
+  const paid=fP.reduce((s,p)=>s+(p.amount||0),0);
+  const recv=DB.partners.reduce((s,p)=>s+getBal(p.id),0);
+  const over=DB.partners.filter(p=>getBal(p.id)>DB.settings.thr).length;
+  const rT=[...fT].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+  const rP=[...fP].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+  const isHttps=location.protocol==='https:';
+  return`${rFBar()}
+  ${!isHttps?`<div class="abl a-og no-print" style="margin-bottom:13px">⚠ 현재 로컬 파일(file://)로 실행 중입니다. Google Sheets 자동동기화는 <b>https://</b> 환경(GitHub Pages)에서만 작동합니다. 엑셀 수동백업은 정상 작동합니다.</div>`:'<div class="abl a-gn no-print" style="margin-bottom:13px"><span class="online-badge"><span class="online-dot"></span>온라인 모드</span>&nbsp; Google Sheets 자동동기화 사용 가능합니다.</div>'}
+  <div class="sgrid">
+    <div class="sc"><div class="sl">거래처</div><div class="sv bl">${DB.partners.length}개</div><div class="sdiff">경고 ${over}개</div></div>
+    <div class="sc"><div class="sl">기간 매입</div><div class="sv">${fmt(sales)}<span style="font-size:10px;color:var(--mu)">원</span></div><div class="sdiff">${fT.length}건</div></div>
+    <div class="sc"><div class="sl">기간 지급</div><div class="sv gn">${fmt(paid)}<span style="font-size:10px;color:var(--mu)">원</span></div><div class="sdiff">${fP.length}건</div></div>
+    <div class="sc"><div class="sl">총 미수금</div><div class="sv rd">${fmt(recv)}<span style="font-size:10px;color:var(--mu)">원</span></div><div class="sdiff">전체기간</div></div>
+  </div>
+  ${over>0?`<div class="abl a-rd no-print" style="cursor:pointer;margin-bottom:13px" onclick="go('alerts')">🚨 미수금 경고 ${over}개 거래처 — 클릭하여 확인</div>`:''}
+  <div class="g2 g22">
+    <div class="card"><div class="ch"><span class="ct">최근 거래내역</span><button class="btn bs no-print" style="font-size:11px;padding:4px 7px" onclick="go('tx')">전체</button></div>
+      <div class="tw"><table><thead><tr><th>날짜</th><th>거래처</th><th class="tr">합계</th></tr></thead>
+      <tbody>${rT.map(t=>`<tr><td>${t.date}</td><td><b style="cursor:pointer;color:var(--pri)" onclick="go('pdetail','${t.partner_id}')">${gPN(t.partner_id)}</b></td><td class="tr bold">${fmt(t.grand_total)}</td></tr>`).join('')||'<tr><td colspan="3" class="tc tmuted" style="padding:18px">없음</td></tr>'}</tbody>
+      </table></div></div>
+    <div class="card"><div class="ch"><span class="ct">최근 지급내역</span><button class="btn bs no-print" style="font-size:11px;padding:4px 7px" onclick="go('pay')">전체</button></div>
+      <div class="tw"><table><thead><tr><th>날짜</th><th>거래처</th><th>방법</th><th class="tr">금액</th></tr></thead>
+      <tbody>${rP.map(p=>`<tr><td>${p.date}</td><td><b>${gPN(p.partner_id)}</b></td><td><span class="badge ${PBG[p.method]||'bgy'}">${PM[p.method]||p.method}</span></td><td class="tr bold">${fmt(p.amount)}</td></tr>`).join('')||'<tr><td colspan="4" class="tc tmuted" style="padding:18px">없음</td></tr>'}</tbody>
+      </table></div></div>
+  </div>
+  <div class="card mt16"><div class="ch"><span class="ct">거래처별 미수금</span></div>
+    <div class="tw"><table><thead><tr><th>거래처</th><th>담당자</th><th class="tr">기초미수금</th><th class="tr">매입합계</th><th class="tr">지급합계</th><th class="tr">현재미수금</th><th class="no-print"></th></tr></thead>
+    <tbody>${DB.partners.map(p=>{const s=DB.transactions.filter(t=>t.partner_id===p.id).reduce((a,t)=>a+t.grand_total,0);const pd=DB.payments.filter(py=>py.partner_id===p.id).reduce((a,py)=>a+py.amount,0);const b=getBal(p.id);const thr=DB.settings.thr;return`<tr><td><b style="cursor:pointer;color:var(--pri)" onclick="go('pdetail','${p.id}')">${p.name}</b></td><td>${p.contact||'-'}</td><td class="tr">${fmt(p.initial_receivable||0)}</td><td class="tr">${fmt(s)}</td><td class="tr tmuted">${fmt(pd)}</td><td class="tr"><b style="color:${b>thr?'var(--err)':b>0?'var(--wrn)':'var(--ok)'}">${fmt(b)}</b></td><td class="no-print"><button class="btn bs" style="font-size:10px;padding:3px 7px" onclick="go('pdetail','${p.id}')">상세</button></td></tr>`;}).join('')}</tbody>
+    </table></div></div>`;
+}
+
+// ═══ PARTNERS ═══
+function rPartners(){
+  const q=SQ;const f=DB.partners.filter(p=>p.name.includes(q)||(p.contact||'').includes(q)||(p.phone||'').includes(q));
+  return`<div class="flex gap8 aic fw" style="margin-bottom:12px">
+    <div class="flex aic f1" style="position:relative;min-width:160px"><span style="position:absolute;left:9px;color:var(--mu);font-size:12px">🔍</span><input class="fi f1" style="padding-left:28px" placeholder="거래처명, 담당자 검색..." value="${q}" oninput="SQ=this.value;rc()"></div>
+    <button class="btn bp no-print" onclick="showPM()">+ 거래처 추가</button>
+  </div>
+  <div class="card"><div class="tw"><table>
+    <thead><tr><th>거래처명</th><th>사업자번호</th><th>담당자</th><th>연락처</th><th class="tr">기초미수금</th><th class="tr">현재미수금</th><th class="tc no-print">관리</th></tr></thead>
+    <tbody>${f.length?f.map(p=>{const b=getBal(p.id);return`<tr><td><b style="cursor:pointer;color:var(--pri)" onclick="go('pdetail','${p.id}')">${p.name}</b></td><td class="tsm tmuted">${p.biz_no||'-'}</td><td>${p.contact||'-'}</td><td>${p.phone||'-'}</td><td class="tr">${fmt(p.initial_receivable||0)}</td><td class="tr"><b style="color:${b>DB.settings.thr?'var(--err)':b>0?'var(--wrn)':'var(--ok)'}">${fmt(b)}</b></td><td class="tc no-print"><button class="btn bs" style="font-size:10px;padding:3px 7px;margin-right:3px" onclick="showPM('${p.id}')">수정</button><button class="btn ber" onclick="delP('${p.id}')">삭제</button></td></tr>`;}).join(''):'<tr><td colspan="7" class="tc tmuted" style="padding:26px">거래처가 없습니다</td></tr>'}</tbody>
+  </table></div></div>`;
+}
+function showPM(id){
+  const p=id?gP(id):null;
+  openM('mmd',p?'거래처 수정':'거래처 추가',`
+    <div class="g2"><div class="fg" style="grid-column:1/-1"><label class="fl">거래처명 *</label><input class="fi" id="pn" value="${p?p.name:''}"></div></div>
+    <div class="g2 g22 mt12">
+      <div class="fg"><label class="fl">사업자번호</label><input class="fi" id="pb" value="${p?p.biz_no||'':''}" placeholder="000-00-00000"></div>
+      <div class="fg"><label class="fl">담당자</label><input class="fi" id="pc" value="${p?p.contact||'':''}"></div>
+      <div class="fg"><label class="fl">연락처</label><input class="fi" id="pp" value="${p?p.phone||'':''}"></div>
+      <div class="fg"><label class="fl">이메일</label><input class="fi" id="pe" value="${p?p.email||'':''}"></div>
+      <div class="fg" style="grid-column:1/-1"><label class="fl">주소</label><input class="fi" id="pa" value="${p?p.addr||'':''}"></div>
+      <div class="fg" style="grid-column:1/-1"><label class="fl">기초 미수금 (원)</label><input class="fi" id="pi" type="number" value="${p?p.initial_receivable||0:0}"></div>
+    </div>`,
+    `<button class="btn bs" onclick="closeM()">취소</button><button class="btn bp" onclick="svP('${id||''}')">저장</button>`
+  );
+}
+function svP(id){
+  const name=document.getElementById('pn').value.trim();if(!name){alert('거래처명을 입력하세요');return;}
+  const d={name,biz_no:document.getElementById('pb').value,contact:document.getElementById('pc').value,phone:document.getElementById('pp').value,email:document.getElementById('pe').value,addr:document.getElementById('pa').value,initial_receivable:parseFloat(document.getElementById('pi').value)||0};
+  if(id)Object.assign(gP(id),d);else DB.partners.push({id:gid(),...d});
+  svDB();closeM();rc();chkAlerts();
+}
+function delP(id){
+  if(!confirm('거래처와 관련 모든 데이터가 삭제됩니다. 계속하시겠습니까?'))return;
+  DB.partners=DB.partners.filter(p=>p.id!==id);DB.transactions=DB.transactions.filter(t=>t.partner_id!==id);DB.payments=DB.payments.filter(p=>p.partner_id!==id);delete DB.items[id];svDB();rc();chkAlerts();
+}
+
+// ═══ PARTNER DETAIL ═══
+function rPDetail(pid){
+  const p=gP(pid);if(!p)return'<p>거래처를 찾을 수 없습니다</p>';
+  const allTx=[...DB.transactions.filter(t=>t.partner_id===pid)].sort((a,b)=>b.date.localeCompare(a.date));
+  const allPy=[...DB.payments.filter(py=>py.partner_id===pid)].sort((a,b)=>b.date.localeCompare(a.date));
+  const sales=allTx.reduce((a,t)=>a+t.grand_total,0);const paid=allPy.reduce((a,py)=>a+py.amount,0);const bal=getBal(pid);const thr=DB.settings.thr;
+  const months={};allTx.forEach(t=>{const m=t.date.slice(0,7);if(!months[m])months[m]={s:0,p:0};months[m].s+=t.grand_total;});allPy.forEach(py=>{const m=py.date.slice(0,7);if(!months[m])months[m]={s:0,p:0};months[m].p+=py.amount;});
+  const ml=Object.keys(months).sort().slice(-6);
+  return`<button class="btn bs no-print" onclick="go('partners')" style="margin-bottom:12px">← 목록</button>
+  <div style="background:#0f172a;border-radius:var(--r2);padding:18px;color:#fff;margin-bottom:16px">
+    <div class="flex jb fw gap8">
+      <div><div style="font-size:18px;font-weight:800">${p.name}</div><div style="font-size:11px;opacity:.7;margin-top:3px">${p.contact||''} ${p.phone?'· '+p.phone:''} · ${p.biz_no||'-'}</div></div>
+      <div class="flex gap6 no-print"><button class="btn bs" style="font-size:11px" onclick="showPM('${pid}')">✏ 수정</button><button class="btn bs" style="font-size:11px;color:var(--pri)" onclick="showStmt('${pid}')">📄 명세서</button></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px">
+      ${[['기초미수금',fmt(p.initial_receivable||0)+'원',''],['총 매입',fmt(sales)+'원',''],['총 지급',fmt(paid)+'원',''],['현재미수금',fmt(bal)+'원',bal>thr?'#fca5a5':bal>0?'#fcd34d':'#86efac']].map(([l,v,c])=>`<div style="background:rgba(255,255,255,.1);border-radius:6px;padding:10px;text-align:center"><div style="font-size:14px;font-weight:800${c?';color:'+c:''}">${v}</div><div style="font-size:10px;opacity:.7;margin-top:2px">${l}</div></div>`).join('')}
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:14px"><div class="ch"><span class="ct">월별 추이 (최근 6개월)</span></div><div class="cb">
+    <div class="flex gap12" style="margin-bottom:8px;font-size:11px;color:var(--mu)"><span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:#1a56db"></span>매입</span><span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:#0d9f6e"></span>지급</span></div>
+    <div style="position:relative;width:100%;height:180px"><canvas id="pd-chart" role="img" aria-label="월별 추이 차트">월별 매출 지급 추이</canvas></div>
+  </div></div>
+  <div class="tabs">
+    <div class="tab active" onclick="sTab(event,'td-tx','td-py','td-items')">거래내역 (${allTx.length})</div>
+    <div class="tab" onclick="sTab(event,'td-py','td-tx','td-items')">지급내역 (${allPy.length})</div>
+    <div class="tab" onclick="sTab(event,'td-items','td-tx','td-py')">품목현황</div>
+  </div>
+  <div id="td-tx"><div class="card"><div class="ch"><span class="ct">거래내역</span><div class="flex gap6 no-print"><button class="btn bp" onclick="showTxM('','${pid}')">+ 거래 추가</button><button class="btn bs" style="color:var(--pri)" onclick="openTI('')">🧾 세금계산서</button></div></div>
+    <div class="tw"><table style="table-layout:fixed;width:100%"><thead><tr>
+      <th style="width:88px">날짜</th>
+      <th style="width:160px">품목</th>
+      <th style="width:120px">규격</th>
+      <th class="tr" style="width:90px">공급가</th>
+      <th class="tr" style="width:80px">세액</th>
+      <th class="tr" style="width:90px">합계</th>
+      <th style="width:80px">비고</th>
+      <th class="no-print" style="width:120px"></th>
+    </tr></thead>
+    <tbody>${allTx.map(t=>`<tr>
+      <td style="white-space:nowrap;vertical-align:top;padding-top:11px">${t.date}</td>
+      <td style="vertical-align:top;padding-top:11px" class="tsm">${t.items.map(i=>i.name).join('<br>')}</td>
+      <td style="vertical-align:top;padding-top:11px" class="tsm tmuted">${t.items.map(i=>i.spec||'-').join('<br>')}</td>
+      <td class="tr" style="vertical-align:top;padding-top:11px">${fmt(t.supply_total)}</td>
+      <td class="tr" style="vertical-align:top;padding-top:11px">${fmt(t.tax_total)}</td>
+      <td class="tr bold" style="vertical-align:top;padding-top:11px">${fmt(t.grand_total)}</td>
+      <td style="vertical-align:top;padding-top:11px;white-space:nowrap" class="tmuted tsm">${t.memo||''}</td>
+      <td class="no-print" style="vertical-align:top;padding-top:8px;white-space:nowrap">
+        <button class="btn bs" style="font-size:10px;padding:3px 6px;margin-right:3px" onclick="showTxM('${t.id}')">수정</button>
+        <button class="btn bs" style="font-size:10px;padding:3px 6px;color:var(--pri);margin-right:3px" onclick="openTI('${t.id}')">계산서</button>
+        <button class="btn ber" onclick="delTx('${t.id}')">삭제</button>
+      </td>
+    </tr>`).join('')||'<tr><td colspan="8" class="tc tmuted" style="padding:18px">없음</td></tr>'}</tbody>
+    ${allTx.length?`<tfoot style="background:#f0f7ff"><tr><td colspan="2" style="padding:7px 10px;font-weight:700">합계</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(allTx.reduce((s,t)=>s+t.supply_total,0))}</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(allTx.reduce((s,t)=>s+t.tax_total,0))}</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(sales)}</td><td colspan="2"></td></tr></tfoot>`:''}
+    </table></div></div></div>
+  <div id="td-py" style="display:none"><div class="card"><div class="ch"><span class="ct">지급내역</span><button class="btn bp no-print" onclick="showPayM('','${pid}')">+ 지급 추가</button></div>
+    <div class="tw"><table><thead><tr><th>날짜</th><th>지급방법</th><th class="tr">금액</th><th>비고</th><th class="no-print"></th></tr></thead>
+    <tbody>${allPy.map(py=>`<tr><td>${py.date}</td><td><span class="badge ${PBG[py.method]||'bgy'}">${PM[py.method]||py.method}</span></td><td class="tr bold">${fmt(py.amount)}</td><td class="tmuted tsm">${py.memo||''}</td><td class="no-print"><button class="btn bs" style="font-size:10px;padding:3px 7px;margin-right:3px" onclick="showPayM('${py.id}')">수정</button><button class="btn ber" onclick="delPay('${py.id}')">삭제</button></td></tr>`).join('')||'<tr><td colspan="5" class="tc tmuted" style="padding:18px">없음</td></tr>'}</tbody>
+    ${allPy.length?`<tfoot style="background:#f0fff4"><tr><td colspan="2" style="padding:7px 10px;font-weight:700">합계</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(paid)}</td><td colspan="2"></td></tr></tfoot>`:''}
+    </table></div></div></div>
+  <div id="td-items" style="display:none"><div class="card"><div class="ch"><span class="ct">품목 현황</span></div><div class="cb">
+    ${(()=>{const imap={};allTx.forEach(t=>t.items.forEach(i=>{if(!imap[i.name])imap[i.name]={qty:0,rev:0,cnt:0,prices:[]};imap[i.name].qty+=i.qty;imap[i.name].rev+=i.total;imap[i.name].cnt++;imap[i.name].prices.push(i.price);}));const items=Object.entries(imap).sort((a,b)=>b[1].rev-a[1].rev);const total=items.reduce((s,[,v])=>s+v.rev,0);return items.length?items.map(([name,v])=>{const pct=total>0?Math.round(v.rev/total*100):0;const avg=Math.round(v.prices.reduce((s,p)=>s+p,0)/v.prices.length);return`<div style="margin-bottom:14px"><div class="flex jb aic" style="margin-bottom:5px"><span style="font-weight:700;font-size:12px">${name}</span><span class="tsm tmuted">${pct}% · 평균단가 ${fmt(avg)}원</span></div><div class="progress-bar" style="margin-bottom:5px"><div class="progress-fill" style="width:${pct}%"></div></div><div class="flex gap8 tsm tmuted"><span>수량: <b style="color:var(--tx)">${fmt(v.qty)}</b></span><span>매출: <b style="color:var(--tx)">${fmt(v.rev)}원</b></span><span>${v.cnt}건</span></div></div>`;}).join(''):'<p class="tc tmuted" style="padding:20px 0">품목 없음</p>';})()}
+  </div></div></div>
+  <script>
+  (function(){if(!window.Chart)return;const ml=${JSON.stringify(ml)};const md=${JSON.stringify(months)};const ctx=document.getElementById('pd-chart');if(!ctx)return;new Chart(ctx,{type:'bar',data:{labels:ml,datasets:[{label:'매입',data:ml.map(m=>md[m]?md[m].s:0),backgroundColor:'#1a56db',borderRadius:3},{label:'지급',data:ml.map(m=>md[m]?md[m].p:0),backgroundColor:'#0d9f6e',borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}}},y:{ticks:{callback:v=>Math.round(v/10000)+'만',font:{size:10}}}}}});})();
+  <\/script>`;
+}
+function sTab(ev,...ids){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));ev.target.classList.add('active');ids.forEach((id,i)=>{const el=document.getElementById(id);if(el)el.style.display=i===0?'':'none';});}
+
+// ═══ TRANSACTIONS ═══
+function rTx(){
+  const q=SQ;const pf=PF;
+  let list=flP([...DB.transactions]).sort((a,b)=>b.date.localeCompare(a.date));
+  if(pf)list=list.filter(t=>t.partner_id===pf);
+  if(q)list=list.filter(t=>gPN(t.partner_id).includes(q)||t.date.includes(q)||t.items.some(i=>i.name.includes(q)));
+  return`${rFBar()}<div class="flex gap8 aic fw" style="margin-bottom:12px">
+    <div class="flex aic f1" style="position:relative;min-width:150px"><span style="position:absolute;left:9px;color:var(--mu);font-size:12px">🔍</span><input class="fi" style="padding-left:28px" placeholder="거래처, 날짜, 품목..." value="${q}" oninput="SQ=this.value;rc()"></div>
+    <select class="fs" style="width:auto" onchange="PF=this.value;rc()"><option value="">전체 거래처</option>${DB.partners.map(p=>`<option value="${p.id}" ${pf===p.id?'selected':''}>${p.name}</option>`).join('')}</select>
+    <button class="btn bp no-print" onclick="showTxM()">+ 거래 입력</button>
+  </div>
+  <div class="card"><div class="tw"><table style="table-layout:fixed;width:100%">
+    <thead><tr>
+      <th style="width:88px">날짜</th>
+      <th style="width:100px">거래처</th>
+      <th style="width:180px">품목</th>
+      <th style="width:130px">규격</th>
+      <th class="tr" style="width:90px">공급가액</th>
+      <th class="tr" style="width:80px">세액</th>
+      <th class="tr" style="width:90px">합계금액</th>
+      <th style="width:80px">비고</th>
+      <th class="no-print" style="width:110px"></th>
+    </tr></thead>
+    <tbody>${list.length?list.map(t=>`<tr>
+      <td style="white-space:nowrap;vertical-align:top;padding-top:11px">${t.date}</td>
+      <td style="vertical-align:top;padding-top:11px"><b>${gPN(t.partner_id)}</b></td>
+      <td style="vertical-align:top;padding-top:11px" class="tsm">${t.items.map(i=>i.name).join('<br>')}</td>
+      <td style="vertical-align:top;padding-top:11px" class="tsm tmuted">${t.items.map(i=>i.spec||'-').join('<br>')}</td>
+      <td class="tr" style="vertical-align:top;padding-top:11px">${fmt(t.supply_total)}</td>
+      <td class="tr" style="vertical-align:top;padding-top:11px">${fmt(t.tax_total)}</td>
+      <td class="tr bold" style="vertical-align:top;padding-top:11px">${fmt(t.grand_total)}</td>
+      <td style="vertical-align:top;padding-top:11px;white-space:nowrap" class="tmuted tsm">${t.memo||''}</td>
+      <td class="no-print" style="vertical-align:top;padding-top:8px;white-space:nowrap">
+        <button class="btn bs" style="font-size:10px;padding:3px 6px;margin-right:3px" onclick="showTxM('${t.id}')">수정</button>
+        <button class="btn bs" style="font-size:10px;padding:3px 6px;color:var(--pri);margin-right:3px" onclick="openTI('${t.id}')">계산서</button>
+        <button class="btn ber" onclick="delTx('${t.id}')">삭제</button>
+      </td>
+    </tr>`).join(''):'<tr><td colspan="9" class="tc tmuted" style="padding:26px">거래내역이 없습니다</td></tr>'}
+    </tbody>${list.length?`<tfoot style="background:#f0f7ff"><tr>
+      <td colspan="4" style="padding:7px 10px;font-weight:700">합계 (${list.length}건)</td>
+      <td class="tr" style="padding:7px 10px;font-weight:700">${fmt(list.reduce((s,t)=>s+t.supply_total,0))}</td>
+      <td class="tr" style="padding:7px 10px;font-weight:700">${fmt(list.reduce((s,t)=>s+t.tax_total,0))}</td>
+      <td class="tr" style="padding:7px 10px;font-weight:700">${fmt(list.reduce((s,t)=>s+t.grand_total,0))}</td>
+      <td colspan="2"></td>
+    </tr></tfoot>`:''}
+  </table></div></div>`;
+}
+function showTxM(id,pre){
+  const t=id?DB.transactions.find(x=>x.id===id):null;TXPID=t?t.partner_id:(pre||'');TXI=t?JSON.parse(JSON.stringify(t.items)):[{name:'',spec:'',qty:1,price:0,tax_type:'exclusive',supply:0,tax:0,total:0}];
+  openM('mlg',t?'거래내역 수정':'거래내역 입력',`
+    <div class="g2 g23" style="margin-bottom:15px">
+      <div class="fg"><label class="fl">날짜 *</label><input class="fi" id="txd" type="date" value="${t?t.date:new Date().toISOString().slice(0,10)}"></div>
+      <div class="fg" style="grid-column:span 2"><label class="fl">거래처 *</label><select class="fs" id="txp" onchange="TXPID=this.value;rIT()"><option value="">거래처 선택</option>${DB.partners.map(p=>`<option value="${p.id}" ${TXPID===p.id?'selected':''}>${p.name}</option>`).join('')}</select></div>
+    </div>
+    <div style="font-size:11px;font-weight:700;margin-bottom:5px">품목 입력</div>
+    <div id="itw">${bIT()}</div>
+    <div class="fg mt12"><label class="fl">비고</label><input class="fi" id="txm" value="${t?t.memo||'':''}" placeholder="메모"></div>`,
+    `<button class="btn bs" onclick="closeM()">취소</button><button class="btn bp" onclick="svTx('${id||''}')">저장</button>`
+  );
+}
+function bIT(){
+  const pi=DB.items[TXPID]||[];const st=TXI.reduce((s,i)=>s+i.supply,0);const tt=TXI.reduce((s,i)=>s+i.tax,0);const gt=TXI.reduce((s,i)=>s+i.total,0);
+  return`<table class="itab"><thead><tr><th style="width:22%">품목 *</th><th style="width:10%">부가세</th><th style="width:10%">규격</th><th style="width:8%">수량</th><th style="width:12%">단가</th><th style="width:11%">공급가</th><th style="width:9%">세액</th><th style="width:11%">합계</th><th style="width:7%"></th></tr></thead>
+  <tbody>${TXI.map((item,i)=>`<tr>
+    <td><input list="il-${i}" value="${item.name}" onchange="TXI[${i}].name=this.value" placeholder="입력 또는 선택"><datalist id="il-${i}">${pi.map(n=>`<option value="${n}">`).join('')}</datalist></td>
+    <td><select onchange="tic(${i},'tax_type',this.value)"><option value="exclusive" ${item.tax_type==='exclusive'?'selected':''}>별도</option><option value="inclusive" ${item.tax_type==='inclusive'?'selected':''}>포함</option><option value="free" ${item.tax_type==='free'?'selected':''}>면세</option></select></td>
+    <td><input type="text" value="${item.spec||''}" placeholder="규격" onchange="TXI[${i}].spec=this.value"></td>
+    <td><input type="text" inputmode="numeric" pattern="[0-9]*" value="${item.qty||''}" placeholder="수량" onchange="tic(${i},'qty',this.value)" style="text-align:right"></td>
+    <td><input type="text" inputmode="numeric" pattern="[0-9]*" value="${item.price||''}" placeholder="단가" onchange="tic(${i},'price',this.value)" style="text-align:right"></td>
+    <td style="text-align:right;font-size:11px">${fmt(item.supply)}</td>
+    <td style="text-align:right;font-size:11px">${fmt(item.tax)}</td>
+    <td style="text-align:right;font-weight:700;font-size:11px">${fmt(item.total)}</td>
+    <td><button onclick="rmI(${i})" style="background:none;border:none;cursor:pointer;color:var(--err);font-size:14px;font-family:inherit">×</button></td>
+  </tr>`).join('')}</tbody>
+  <tfoot><tr class="itr-t"><td colspan="5" style="padding:6px 7px">합계</td><td style="text-align:right;padding:6px 7px">${fmt(st)}</td><td style="text-align:right;padding:6px 7px">${fmt(tt)}</td><td style="text-align:right;padding:6px 7px">${fmt(gt)}</td><td></td></tr></tfoot>
+  </table><button class="btn bs mt8" onclick="addI()" style="font-size:11px">+ 품목 추가</button>`;
+}
+function rIT(){document.getElementById('itw').innerHTML=bIT();}
+function tic(i,f,v){
+  TXI[i][f]=v;
+  if(f==='qty'||f==='price'||f==='tax_type'){
+    // DOM에서 현재 수량·단가 직접 읽기 (tax_type 변경 시 최신값 반영)
+    const row=document.querySelectorAll('#itw tbody tr')[i];
+    if(row){
+      const inputs=row.querySelectorAll('input');
+      // inputs: 품목(0) 규격(1) 수량(2) 단가(3)
+      const qtyVal=inputs[2]?parseFloat(inputs[2].value)||0:parseFloat(TXI[i].qty)||0;
+      const priceVal=inputs[3]?parseFloat(inputs[3].value)||0:parseFloat(TXI[i].price)||0;
+      TXI[i].qty=qtyVal;
+      TXI[i].price=priceVal;
+    }
+    const c=calcI(TXI[i].qty,TXI[i].price,TXI[i].tax_type);
+    TXI[i].supply=c.supply;TXI[i].tax=c.tax;TXI[i].total=c.total;
+    // 셀 인덱스: 품목(0) 부가세(1) 규격(2) 수량(3) 단가(4) 공급가(5) 세액(6) 합계(7) 삭제(8)
+    if(row){
+      const cells=row.querySelectorAll('td');
+      if(cells[5])cells[5].textContent=TXI[i].supply.toLocaleString('ko-KR');
+      if(cells[6])cells[6].textContent=TXI[i].tax.toLocaleString('ko-KR');
+      if(cells[7])cells[7].textContent=TXI[i].total.toLocaleString('ko-KR');
+    }
+    // tfoot 합계 업데이트
+    const tfoot=document.querySelector('#itw tfoot');
+    if(tfoot){
+      const st2=TXI.reduce((s,it)=>s+it.supply,0);
+      const tt2=TXI.reduce((s,it)=>s+it.tax,0);
+      const gt2=TXI.reduce((s,it)=>s+it.total,0);
+      const fcells=tfoot.querySelectorAll('td');
+      if(fcells[1])fcells[1].textContent=st2.toLocaleString('ko-KR');
+      if(fcells[2])fcells[2].textContent=tt2.toLocaleString('ko-KR');
+      if(fcells[3])fcells[3].textContent=gt2.toLocaleString('ko-KR');
+    }
+  }
+}
+function addI(){TXI.push({name:'',spec:'',qty:1,price:0,tax_type:'exclusive',supply:0,tax:0,total:0});rIT();}
+function rmI(i){if(TXI.length===1){alert('최소 1개 품목 필요');return;}TXI.splice(i,1);rIT();}
+function svTx(id){
+  const date=document.getElementById('txd').value;const partner_id=document.getElementById('txp').value;const memo=document.getElementById('txm').value;
+  if(!date||!partner_id){alert('날짜와 거래처를 입력하세요');return;}
+  if(TXI.some(i=>!i.name.trim())){alert('모든 품목명을 입력하세요');return;}
+  if(!DB.items[partner_id])DB.items[partner_id]=[];
+  TXI.forEach(item=>{if(item.name&&!DB.items[partner_id].includes(item.name))DB.items[partner_id].push(item.name);});
+  const supply_total=TXI.reduce((s,i)=>s+i.supply,0);const tax_total=TXI.reduce((s,i)=>s+i.tax,0);const grand_total=TXI.reduce((s,i)=>s+i.total,0);
+  if(id)Object.assign(DB.transactions.find(x=>x.id===id),{date,partner_id,items:JSON.parse(JSON.stringify(TXI)),supply_total,tax_total,grand_total,memo});
+  else DB.transactions.push({id:gid(),date,partner_id,items:JSON.parse(JSON.stringify(TXI)),supply_total,tax_total,grand_total,memo});
+  svDB();closeM();rc();
+}
+function delTx(id){if(!confirm('거래내역을 삭제하시겠습니까?'))return;DB.transactions=DB.transactions.filter(t=>t.id!==id);svDB();rc();}
+
+// ═══ PAYMENTS ═══
+function rPay(){
+  const q=SQ;const pf=PF;
+  let list=flP([...DB.payments]).sort((a,b)=>b.date.localeCompare(a.date));
+  if(pf)list=list.filter(p=>p.partner_id===pf);if(q)list=list.filter(p=>gPN(p.partner_id).includes(q)||p.date.includes(q)||(p.memo||'').includes(q));
+  return`${rFBar()}<div class="flex gap8 aic fw" style="margin-bottom:12px">
+    <div class="flex aic f1" style="position:relative;min-width:150px"><span style="position:absolute;left:9px;color:var(--mu);font-size:12px">🔍</span><input class="fi" style="padding-left:28px" placeholder="거래처, 날짜, 비고..." value="${q}" oninput="SQ=this.value;rc()"></div>
+    <select class="fs" style="width:auto" onchange="PF=this.value;rc()"><option value="">전체</option>${DB.partners.map(p=>`<option value="${p.id}" ${pf===p.id?'selected':''}>${p.name}</option>`).join('')}</select>
+    <button class="btn bp no-print" onclick="showPayM()">+ 지급 입력</button>
+  </div>
+  <div class="card"><div class="tw"><table>
+    <thead><tr><th>날짜</th><th>거래처</th><th>지급방법</th><th class="tr">금액</th><th>비고</th><th class="no-print"></th></tr></thead>
+    <tbody>${list.length?list.map(py=>`<tr><td>${py.date}</td><td><b>${gPN(py.partner_id)}</b></td><td><span class="badge ${PBG[py.method]||'bgy'}">${PM[py.method]||py.method}</span></td><td class="tr bold">${fmt(py.amount)}</td><td class="tmuted tsm">${py.memo||''}</td><td class="no-print"><button class="btn bs" style="font-size:10px;padding:3px 7px;margin-right:3px" onclick="showPayM('${py.id}')">수정</button><button class="btn ber" onclick="delPay('${py.id}')">삭제</button></td></tr>`).join(''):'<tr><td colspan="6" class="tc tmuted" style="padding:26px">지급내역이 없습니다</td></tr>'}
+    </tbody>${list.length?`<tfoot style="background:#f0fff4"><tr><td colspan="3" style="padding:7px 10px;font-weight:700">합계 (${list.length}건)</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(list.reduce((s,p)=>s+p.amount,0))}</td><td colspan="2"></td></tr></tfoot>`:''}
+  </table></div></div>`;
+}
+function showPayM(id,pre){
+  const py=id?DB.payments.find(x=>x.id===id):null;const pp=py?py.partner_id:(pre||'');
+  openM('msm',py?'지급내역 수정':'지급내역 입력',`
+    <div class="g2">
+      <div class="fg"><label class="fl">날짜 *</label><input class="fi" id="pyd" type="date" value="${py?py.date:new Date().toISOString().slice(0,10)}"></div>
+      <div class="fg"><label class="fl">거래처 *</label><select class="fs" id="pyp"><option value="">선택</option>${DB.partners.map(p=>`<option value="${p.id}" ${pp===p.id?'selected':''}>${p.name}</option>`).join('')}</select></div>
+      <div class="fg"><label class="fl">지급방법</label><select class="fs" id="pym">${Object.entries(PM).map(([k,v])=>`<option value="${k}" ${py&&py.method===k?'selected':''}>${v}</option>`).join('')}</select></div>
+      <div class="fg"><label class="fl">금액 (원) *</label><input class="fi" id="pya" type="number" value="${py?py.amount:''}" placeholder="0"></div>
+      <div class="fg"><label class="fl">비고</label><input class="fi" id="pymo" value="${py?py.memo||'':''}" placeholder="메모"></div>
+    </div>`,
+    `<button class="btn bs" onclick="closeM()">취소</button><button class="btn bp" onclick="svPay('${id||''}')">저장</button>`
+  );
+}
+function svPay(id){
+  const date=document.getElementById('pyd').value;const partner_id=document.getElementById('pyp').value;const method=document.getElementById('pym').value;const amount=parseFloat(document.getElementById('pya').value)||0;const memo=document.getElementById('pymo').value;
+  if(!date||!partner_id||!amount){alert('날짜, 거래처, 금액을 입력하세요');return;}
+  if(id)Object.assign(DB.payments.find(x=>x.id===id),{date,partner_id,method,amount,memo});else DB.payments.push({id:gid(),date,partner_id,method,amount,memo});
+  svDB();closeM();rc();chkAlerts();
+}
+function delPay(id){if(!confirm('지급내역을 삭제하시겠습니까?'))return;DB.payments=DB.payments.filter(p=>p.id!==id);svDB();rc();chkAlerts();}
+
+// ═══ RECEIVABLES ═══
+function rRecv(){
+  const sorted=[...DB.partners].map(p=>({...p,bal:getBal(p.id)})).sort((a,b)=>b.bal-a.bal);
+  return`<div class="card"><div class="ch"><span class="ct">거래처별 미수금 현황</span></div>
+    <div class="tw"><table><thead><tr><th>거래처</th><th>담당자</th><th class="tr">기초미수금</th><th class="tr">총 매입</th><th class="tr">총 지급</th><th class="tr">현재미수금</th><th>상태</th><th class="no-print"></th></tr></thead>
+    <tbody>${sorted.map(p=>{const s=DB.transactions.filter(t=>t.partner_id===p.id).reduce((a,t)=>a+t.grand_total,0);const pd=DB.payments.filter(py=>py.partner_id===p.id).reduce((a,py)=>a+py.amount,0);const thr=DB.settings.thr;return`<tr><td><b>${p.name}</b></td><td>${p.contact||'-'}</td><td class="tr">${fmt(p.initial_receivable||0)}</td><td class="tr">${fmt(s)}</td><td class="tr tmuted">${fmt(pd)}</td><td class="tr"><b style="font-size:13px;color:${p.bal>thr?'var(--err)':p.bal>0?'var(--wrn)':'var(--ok)'}">${fmt(p.bal)}</b></td><td>${p.bal>thr?'<span class="badge brd">경고</span>':p.bal>0?'<span class="badge bog">주의</span>':'<span class="badge bgn">정상</span>'}</td><td class="no-print"><button class="btn bs" style="font-size:10px;padding:3px 7px" onclick="go('pdetail','${p.id}')">상세</button></td></tr>`;}).join('')}
+    </tbody>
+    <tfoot style="background:#fff7ed"><tr><td colspan="2" style="padding:7px 10px;font-weight:700">합계</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(DB.partners.reduce((s,p)=>s+(p.initial_receivable||0),0))}</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(DB.transactions.reduce((s,t)=>s+t.grand_total,0))}</td><td class="tr" style="padding:7px 10px;font-weight:700">${fmt(DB.payments.reduce((s,p)=>s+p.amount,0))}</td><td class="tr" style="padding:7px 10px;font-weight:700;color:var(--err)">${fmt(DB.partners.reduce((s,p)=>s+getBal(p.id),0))}</td><td colspan="2"></td></tr></tfoot>
+    </table></div></div>`;
+}
+
+// ═══ STATS ═══
+function rStats(){
+  return`${rFBar()}
+  <div class="g2 g22" style="margin-bottom:13px">
+    <div class="card"><div class="ch"><span class="ct">월별 매입/지급 추이</span></div><div class="cb">
+      <div class="flex gap12" style="margin-bottom:8px;font-size:11px;color:var(--mu)"><span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:#1a56db"></span>매입</span><span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:#0d9f6e"></span>지급</span></div>
+      <div style="position:relative;width:100%;height:220px"><canvas id="c1" role="img" aria-label="월별 추이">월별 추이</canvas></div>
+    </div></div>
+    <div class="card"><div class="ch"><span class="ct">거래처별 매입 비중</span></div><div class="cb">
+      <div id="leg1" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:7px;font-size:11px;color:var(--mu)"></div>
+      <div style="position:relative;width:100%;height:190px"><canvas id="c2" role="img" aria-label="거래처별 도넛">거래처별</canvas></div>
+    </div></div>
+  </div>
+  <div class="g2 g22">
+    <div class="card"><div class="ch"><span class="ct">지급방법별 분포</span></div><div class="cb">
+      <div id="leg2" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:7px;font-size:11px;color:var(--mu)"></div>
+      <div style="position:relative;width:100%;height:190px"><canvas id="c3" role="img" aria-label="지급방법">지급방법</canvas></div>
+    </div></div>
+    <div class="card"><div class="ch"><span class="ct">품목별 매입 TOP 8</span></div><div class="cb">
+      <div style="position:relative;width:100%;height:260px"><canvas id="c4" role="img" aria-label="품목별 순위">품목 순위</canvas></div>
+    </div></div>
+  </div>`;
+}
+function bCharts(){
+  const fT=flP(DB.transactions);const fP=flP(DB.payments);
+  const M={};fT.forEach(t=>{const m=t.date.slice(0,7);if(!M[m])M[m]={s:0,p:0};M[m].s+=t.grand_total;});fP.forEach(p=>{const m=p.date.slice(0,7);if(!M[m])M[m]={s:0,p:0};M[m].p+=p.amount;});
+  const ml=Object.keys(M).sort();
+  if(document.getElementById('c1'))CHARTS.push(new Chart(document.getElementById('c1'),{type:'bar',data:{labels:ml,datasets:[{label:'매입',data:ml.map(m=>M[m].s),backgroundColor:'#1a56db',borderRadius:3},{label:'지급',data:ml.map(m=>M[m].p),backgroundColor:'#0d9f6e',borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:false,maxRotation:45,font:{size:10}}},y:{ticks:{callback:v=>Math.round(v/10000)+'만',font:{size:10}}}}}}));
+  const PS={};fT.forEach(t=>{if(!PS[t.partner_id])PS[t.partner_id]=0;PS[t.partner_id]+=t.grand_total;});const pids=Object.keys(PS);
+  const leg1=document.getElementById('leg1');if(leg1)leg1.innerHTML=pids.map((pid,i)=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:${PC[i%PC.length]}"></span>${gPN(pid)}</span>`).join('');
+  if(document.getElementById('c2')&&pids.length)CHARTS.push(new Chart(document.getElementById('c2'),{type:'doughnut',data:{labels:pids.map(pid=>gPN(pid)),datasets:[{data:pids.map(pid=>PS[pid]),backgroundColor:PC,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${fmt(ctx.raw)}원`}}},cutout:'65%'}}));
+  const PyC={transfer:'#1a56db',cash:'#0d9f6e',card:'#c27803',refund:'#e02424',return:'#6b21a8'};const PyS={};fP.forEach(p=>{if(!PyS[p.method])PyS[p.method]=0;PyS[p.method]+=p.amount;});const pym=Object.keys(PyS);
+  const leg2=document.getElementById('leg2');if(leg2)leg2.innerHTML=pym.map(m=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:${PyC[m]||'#888'}"></span>${PM[m]||m}</span>`).join('');
+  if(document.getElementById('c3')&&pym.length)CHARTS.push(new Chart(document.getElementById('c3'),{type:'doughnut',data:{labels:pym.map(m=>PM[m]||m),datasets:[{data:pym.map(m=>PyS[m]),backgroundColor:pym.map(m=>PyC[m]||'#888'),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${fmt(ctx.raw)}원`}}},cutout:'65%'}}));
+  const IS={};fT.forEach(t=>t.items.forEach(i=>{if(!IS[i.name])IS[i.name]=0;IS[i.name]+=i.total;}));const iS=Object.entries(IS).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  if(document.getElementById('c4')&&iS.length)CHARTS.push(new Chart(document.getElementById('c4'),{type:'bar',data:{labels:iS.map(x=>x[0]),datasets:[{label:'매입',data:iS.map(x=>x[1]),backgroundColor:'#1a56db',borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>Math.round(v/10000)+'만',font:{size:10}}},y:{ticks:{font:{size:11}}}}}}));
+}
+
+// ═══ ITEM STATS ═══
+function rIStat(){
+  const pid=document.getElementById('is-pid')?document.getElementById('is-pid').value:'';
+  const itemSel=document.getElementById('is-item')?document.getElementById('is-item').value:'';
+  const fT=flP(DB.transactions).filter(t=>!pid||t.partner_id===pid);
+
+  // 품목별 집계
+  const imap={};
+  fT.forEach(t=>t.items.forEach(i=>{
+    if(!imap[i.name])imap[i.name]={qty:0,rev:0,supply:0,tax:0,cnt:0,prices:[],rows:[]};
+    imap[i.name].qty+=i.qty;
+    imap[i.name].rev+=i.total;
+    imap[i.name].supply+=i.supply;
+    imap[i.name].tax+=i.tax;
+    imap[i.name].cnt++;
+    imap[i.name].prices.push(i.price);
+    imap[i.name].rows.push({date:t.date,partner:gPN(t.partner_id),spec:i.spec||'',qty:i.qty,price:i.price,supply:i.supply,tax:i.tax,total:i.total,tax_type:TAX[i.tax_type]||i.tax_type});
+  }));
+  const items=Object.entries(imap).sort((a,b)=>b[1].rev-a[1].rev);
+  const grandTotal=items.reduce((s,[,v])=>s+v.rev,0);
+
+  // 선택된 품목 상세 rows (날짜순)
+  const detailRows=itemSel&&imap[itemSel]?[...imap[itemSel].rows].sort((a,b)=>a.date.localeCompare(b.date)):[];
+
+  return`${rFBar()}
+  <div class="flex gap8 aic fw no-print" style="margin-bottom:13px">
+    <div class="fg"><label class="fl">거래처</label><select class="fs" id="is-pid" onchange="rc()" style="width:auto"><option value="">전체</option>${DB.partners.map(p=>`<option value="${p.id}" ${pid===p.id?'selected':''}>${p.name}</option>`).join('')}</select></div>
+    <div class="fg"><label class="fl">품목 선택 (단가이력 확인)</label><select class="fs" id="is-item" onchange="rc()" style="width:auto"><option value="">전체보기</option>${Object.keys(imap).sort().map(n=>`<option value="${n}" ${itemSel===n?'selected':''}>${n}</option>`).join('')}</select></div>
+  </div>
+
+  <!-- 차트 (품목 선택 시) -->
+  ${itemSel?`<div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">"${itemSel}" 수량/단가 추이</span></div><div class="cb">
+    <div class="flex gap8" style="margin-bottom:8px;font-size:11px;color:var(--mu)"><span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:#1a56db"></span>수량(좌)</span><span style="display:flex;align-items:center;gap:3px"><span style="width:9px;height:9px;border-radius:2px;background:#0d9f6e"></span>단가(우)</span></div>
+    <div style="position:relative;width:100%;height:180px"><canvas id="c-itrend" role="img" aria-label="추이">추이</canvas></div>
+  </div></div>`:''}
+
+  <!-- 품목별 요약 카드 -->
+  <div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">품목별 매입 통계 요약</span><span class="tsm tmuted">${items.length}개 품목</span></div>
+  <div class="cb" style="padding-bottom:4px">
+    ${items.length?items.map(([name,v])=>{
+      const pct=grandTotal>0?Math.round(v.rev/grandTotal*1000)/10:0;
+      const avg=Math.round(v.prices.reduce((s,p)=>s+p,0)/v.prices.length);
+      const minP=Math.min(...v.prices);const maxP=Math.max(...v.prices);
+      return`<div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--bd);cursor:pointer" onclick="document.getElementById('is-item').value='${name}';rc()">
+        <div class="flex jb aic" style="margin-bottom:5px">
+          <span style="font-weight:700;font-size:12px;color:${itemSel===name?'var(--pri)':'var(--tx)'}">${name} ${itemSel===name?'▼':''}</span>
+          <span class="tsm tmuted">${pct}%</span>
+        </div>
+        <div class="progress-bar" style="margin-bottom:6px"><div class="progress-fill" style="width:${pct}%"></div></div>
+        <div style="display:flex;gap:14px;font-size:11px;flex-wrap:wrap">
+          <span style="color:var(--mu)">총수량: <b style="color:var(--tx)">${fmt(v.qty)}</b></span>
+          <span style="color:var(--mu)">공급가: <b style="color:var(--tx)">${fmt(v.supply)}원</b></span>
+          <span style="color:var(--mu)">세액: <b style="color:var(--tx)">${fmt(v.tax)}원</b></span>
+          <span style="color:var(--mu)">합계: <b style="color:var(--pri)">${fmt(v.rev)}원</b></span>
+          <span style="color:var(--mu)">평균단가: <b style="color:var(--tx)">${fmt(avg)}원</b></span>
+          ${minP!==maxP?`<span style="color:var(--wrn);font-weight:700">단가변동: ${fmt(minP)}~${fmt(maxP)}원</span>`:''}
+          <span style="color:var(--mu)">${v.cnt}건</span>
+        </div>
+      </div>`;
+    }).join(''):'<p class="tc tmuted" style="padding:20px 0">데이터 없음</p>'}
+  </div></div>
+
+  <!-- 날짜별 상세 리스트 -->
+  <div class="card"><div class="ch">
+    <span class="ct">${itemSel?`"${itemSel}" 날짜별 상세 내역`:'전체 거래 상세 내역'}</span>
+    <span class="tsm tmuted">${itemSel?detailRows.length+'건':(fT.flatMap(t=>t.items).length)+'건'}</span>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>날짜</th><th>거래처</th><th>품목명</th><th>규격</th><th>부가세</th><th class="tr">수량</th><th class="tr">단가</th><th class="tr">공급가액</th><th class="tr">세액</th><th class="tr">합계</th></tr></thead>
+    <tbody>
+    ${(()=>{
+      let rows=[];
+      if(itemSel){
+        rows=detailRows;
+        return rows.map(r=>`<tr>
+          <td>${r.date}</td><td>${r.partner}</td><td><b>${itemSel}</b></td><td class="tsm tmuted">${r.spec||'-'}</td><td><span class="badge bgy">${r.tax_type}</span></td>
+          <td class="tr">${fmt(r.qty)}</td>
+          <td class="tr"><b>${fmt(r.price)}</b></td>
+          <td class="tr">${fmt(r.supply)}</td>
+          <td class="tr">${fmt(r.tax)}</td>
+          <td class="tr bold">${fmt(r.total)}</td>
+        </tr>`).join('')||'<tr><td colspan="9" class="tc tmuted" style="padding:18px">데이터 없음</td></tr>';
+      } else {
+        const allRows=[];
+        fT.forEach(t=>t.items.forEach(i=>allRows.push({date:t.date,partner:gPN(t.partner_id),name:i.name,tax_type:TAX[i.tax_type]||i.tax_type,qty:i.qty,price:i.price,supply:i.supply,tax:i.tax,total:i.total})));
+        allRows.sort((a,b)=>b.date.localeCompare(a.date));
+        return allRows.map(r=>`<tr>
+          <td>${r.date}</td><td>${r.partner}</td><td><b>${r.name}</b></td><td class="tsm tmuted">${r.spec||'-'}</td><td><span class="badge bgy">${r.tax_type}</span></td>
+          <td class="tr">${fmt(r.qty)}</td>
+          <td class="tr"><b>${fmt(r.price)}</b></td>
+          <td class="tr">${fmt(r.supply)}</td>
+          <td class="tr">${fmt(r.tax)}</td>
+          <td class="tr bold">${fmt(r.total)}</td>
+        </tr>`).join('')||'<tr><td colspan="9" class="tc tmuted" style="padding:18px">데이터 없음</td></tr>';
+      }
+    })()}
+    </tbody>
+    <tfoot style="background:#f0f7ff">
+      <tr>
+        <td colspan="4" style="padding:7px 10px;font-weight:700">합계</td>
+        <td class="tr" style="padding:7px 10px;font-weight:700">${fmt(itemSel&&imap[itemSel]?imap[itemSel].qty:fT.flatMap(t=>t.items).reduce((s,i)=>s+i.qty,0))}</td>
+        <td></td>
+        <td class="tr" style="padding:7px 10px;font-weight:700">${fmt(itemSel&&imap[itemSel]?imap[itemSel].supply:fT.flatMap(t=>t.items).reduce((s,i)=>s+i.supply,0))}</td>
+        <td class="tr" style="padding:7px 10px;font-weight:700">${fmt(itemSel&&imap[itemSel]?imap[itemSel].tax:fT.flatMap(t=>t.items).reduce((s,i)=>s+i.tax,0))}</td>
+        <td class="tr" style="padding:7px 10px;font-weight:700;color:var(--pri)">${fmt(itemSel&&imap[itemSel]?imap[itemSel].rev:grandTotal)}</td>
+      </tr>
+    </tfoot>
+  </table></div></div>`;
+}
+
+function bIChart(){
+  const pid=document.getElementById('is-pid')?document.getElementById('is-pid').value:'';
+  const itemSel=document.getElementById('is-item')?document.getElementById('is-item').value:'';
+  if(!itemSel||!document.getElementById('c-itrend'))return;
+  const fT=flP(DB.transactions).filter(t=>!pid||t.partner_id===pid);
+  const byDate={};fT.forEach(t=>t.items.forEach(i=>{if(i.name===itemSel){if(!byDate[t.date])byDate[t.date]={qty:0,price:i.price};byDate[t.date].qty+=i.qty;}}));
+  const dates=Object.keys(byDate).sort();
+  CHARTS.push(new Chart(document.getElementById('c-itrend'),{type:'line',data:{labels:dates,datasets:[{label:'수량',data:dates.map(d=>byDate[d].qty),borderColor:'#1a56db',backgroundColor:'rgba(26,86,219,.08)',tension:.3,fill:true,yAxisID:'y'},{label:'단가',data:dates.map(d=>byDate[d].price),borderColor:'#0d9f6e',borderDash:[5,5],tension:.3,fill:false,yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}}},y:{type:'linear',position:'left',ticks:{font:{size:10}}},y1:{type:'linear',position:'right',ticks:{callback:v=>fmt(v),font:{size:10}},grid:{drawOnChartArea:false}}}}}));
+}
+
+// ═══ STATEMENT ═══
+function rStmt(){
+  const ym=document.getElementById('sYm')?document.getElementById('sYm').value:'';
+  const pid=document.getElementById('sPid')?document.getElementById('sPid').value:'';
+  const now=new Date();const defYm=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  return`<div class="flex gap8 aic fw no-print" style="margin-bottom:13px">
+    <div class="fg"><label class="fl">연월</label><input type="month" class="fi" id="sYm" value="${ym||defYm}" onchange="rc()" style="width:auto"></div>
+    <div class="fg"><label class="fl">거래처</label><select class="fs" id="sPid" onchange="rc()" style="width:auto"><option value="">전체</option>${DB.partners.map(p=>`<option value="${p.id}" ${pid===p.id?'selected':''}>${p.name}</option>`).join('')}</select></div>
+    <button class="btn bp" style="align-self:flex-end" onclick="window.print()">🖨 인쇄</button>
+  </div>${bStmt(ym||defYm,pid)}`;
+}
+function bStmt(ym,pid){
+  const from=ym+'-01';const de=new Date(ym+'-01');de.setMonth(de.getMonth()+1);de.setDate(de.getDate()-1);const to=de.toISOString().slice(0,10);
+  let txl=DB.transactions.filter(t=>t.date>=from&&t.date<=to);let pyl=DB.payments.filter(p=>p.date>=from&&p.date<=to);
+  if(pid){txl=txl.filter(t=>t.partner_id===pid);pyl=pyl.filter(p=>p.partner_id===pid);}
+  txl.sort((a,b)=>a.date.localeCompare(b.date));pyl.sort((a,b)=>a.date.localeCompare(b.date));
+  const targets=pid?[gP(pid)].filter(Boolean):DB.partners;
+  const blocks=targets.map(p=>{
+    const ptx=txl.filter(t=>t.partner_id===p.id);const ppy=pyl.filter(py=>py.partner_id===p.id);
+    if(!ptx.length&&!ppy.length)return'';
+    const prevBal=getBal(p.id)-(ptx.reduce((s,t)=>s+t.grand_total,0))+(ppy.reduce((s,py)=>s+py.amount,0));
+    let run=prevBal;
+    const rows=[...ptx.map(t=>({...t,kind:'tx'})),...ppy.map(py=>({...py,kind:'py'}))].sort((a,b)=>a.date.localeCompare(b.date));
+    return`<div class="card" style="margin-bottom:18px;page-break-after:always">
+      <div style="text-align:center;padding:14px;border-bottom:1px solid var(--bd)"><div style="font-size:17px;font-weight:900;margin-bottom:3px">거래 명세서</div><div class="tsm tmuted">발행일: ${new Date().toISOString().slice(0,10)} · 기간: ${ym}</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--bd)">
+        <div style="padding:11px 15px;border-right:1px solid var(--bd)"><div class="tsm tmuted" style="margin-bottom:4px">공급자</div><div style="font-weight:700;font-size:13px">${DB.settings.company}</div><div class="tsm tmuted">${DB.settings.biz_no} · ${DB.settings.rep}</div></div>
+        <div style="padding:11px 15px"><div class="tsm tmuted" style="margin-bottom:4px">공급받는자</div><div style="font-weight:700;font-size:13px">${p.name}</div><div class="tsm tmuted">${p.biz_no||'-'} · ${p.contact||'-'}</div></div>
+      </div>
+      <div style="padding:10px 15px;background:#f8fafc;border-bottom:1px solid var(--bd);display:flex;gap:18px;font-size:12px;flex-wrap:wrap">
+        <span>전월이월: <b>${fmt(prevBal)}원</b></span><span>당월매입: <b>${fmt(ptx.reduce((s,t)=>s+t.grand_total,0))}원</b></span><span>당월지급: <b>${fmt(ppy.reduce((s,py)=>s+py.amount,0))}원</b></span><span style="color:var(--err)">잔액: <b>${fmt(getBal(p.id))}원</b></span>
+      </div>
+      <div class="tw"><table><thead><tr><th>날짜</th><th>구분</th><th>내용</th><th class="tr">공급가액</th><th class="tr">세액</th><th class="tr">합계/지급</th><th class="tr">잔액</th></tr></thead>
+      <tbody>
+        <tr style="background:#fff7ed"><td colspan="3" style="padding:7px 10px;font-weight:700">전월 이월</td><td colspan="3"></td><td class="tr bold">${fmt(prevBal)}</td></tr>
+        ${rows.map(item=>{if(item.kind==='tx'){run+=item.grand_total;return`<tr><td>${item.date}</td><td><span class="badge bbl">매입</span></td><td class="tsm">${item.items.map(i=>`${i.name}${i.spec?' ('+i.spec+')':''} ×${i.qty}`).join(', ')}</td><td class="tr">${fmt(item.supply_total)}</td><td class="tr">${fmt(item.tax_total)}</td><td class="tr bold">${fmt(item.grand_total)}</td><td class="tr bold">${fmt(run)}</td></tr>`;}else{run-=item.amount;return`<tr><td>${item.date}</td><td><span class="badge ${PBG[item.method]||'bgy'}">${PM[item.method]||item.method}</span></td><td class="tsm tmuted">${item.memo||'-'}</td><td colspan="3" class="tr" style="color:var(--ok)">-${fmt(item.amount)}</td><td class="tr bold">${fmt(run)}</td></tr>`;}}).join('')}
+      </tbody></table></div>
+    </div>`;
+  }).filter(Boolean);
+  return blocks.join('')||'<div class="card"><div class="cb" style="text-align:center;padding:40px;color:var(--mu)">선택한 기간에 거래내역이 없습니다</div></div>';
+}
+function showStmt(pid){go('stmt');setTimeout(()=>{const el=document.getElementById('sPid');if(el){el.value=pid;rc();}},50);}
+
+// ═══ TAX INVOICE ═══
+function rTaxInv(){
+  const txId=document.getElementById('tiSel')?document.getElementById('tiSel').value:'';
+  const t=txId?DB.transactions.find(x=>x.id===txId):null;const p=t?gP(t.partner_id):null;
+  return`<div class="flex gap8 aic fw no-print" style="margin-bottom:15px">
+    <div class="fg f1"><label class="fl">거래내역 선택</label><select class="fs" id="tiSel" onchange="rc()"><option value="">거래내역을 선택하세요</option>${[...DB.transactions].sort((a,b)=>b.date.localeCompare(a.date)).map(tx=>`<option value="${tx.id}" ${txId===tx.id?'selected':''}>${tx.date} · ${gPN(tx.partner_id)} · ${fmt(tx.grand_total)}원</option>`).join('')}</select></div>
+    ${t?`<button class="btn bp" style="align-self:flex-end" onclick="window.print()">🖨 인쇄</button>`:''}
+  </div>
+  ${t?bTIV(t,p):`<div style="text-align:center;padding:60px 20px;color:var(--mu)"><div style="font-size:38px;margin-bottom:12px">🧾</div><div style="font-size:14px;font-weight:700;color:var(--tx);margin-bottom:5px">세금계산서</div><p style="font-size:12px">위에서 거래내역을 선택하면 자동 생성됩니다</p></div>`}`;
+}
+function bTIV(t,p){
+  const s=DB.settings;
+  return`<div class="tiv"><div class="tiv-ttl">세금계산서</div>
+    <div style="padding:5px 9px;border-bottom:1px solid #000;font-size:10px;display:flex;justify-content:space-between"><span>작성일: ${t.date}</span><span>일련번호: ${t.id.toUpperCase()}</span></div>
+    <div class="tiv-grid">
+      <div style="border-right:1px solid #000"><div style="background:#dbeafe;padding:4px 7px;font-weight:800;font-size:11px;border-bottom:1px solid #000">공급자</div><div class="tiv-row"><div class="tiv-k">상호</div><div class="tiv-v">${s.company}</div></div><div class="tiv-row"><div class="tiv-k">사업자번호</div><div class="tiv-v">${s.biz_no}</div></div><div class="tiv-row"><div class="tiv-k">대표자</div><div class="tiv-v">${s.rep}</div></div><div class="tiv-row"><div class="tiv-k">주소</div><div class="tiv-v">${s.addr}</div></div></div>
+      <div><div style="background:#d1fae5;padding:4px 7px;font-weight:800;font-size:11px;border-bottom:1px solid #000">공급받는자</div><div class="tiv-row"><div class="tiv-k">상호</div><div class="tiv-v">${p?p.name:'-'}</div></div><div class="tiv-row"><div class="tiv-k">사업자번호</div><div class="tiv-v">${p?p.biz_no||'-':'-'}</div></div><div class="tiv-row"><div class="tiv-k">대표자</div><div class="tiv-v">${p?p.contact||'-':'-'}</div></div><div class="tiv-row"><div class="tiv-k">연락처</div><div class="tiv-v">${p?p.phone||'-':'-'}</div></div></div>
+    </div>
+    <div style="border-top:1px solid #000"><table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr><th style="background:#f0f0f0;border:1px solid #000;padding:4px">품목</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">규격</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">수량</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">단가</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">공급가액</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">세액</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">합계</th><th style="background:#f0f0f0;border:1px solid #000;padding:4px">구분</th></tr></thead>
+    <tbody>${t.items.map(i=>`<tr><td style="border:1px solid #ccc;padding:3px 6px">${i.name}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center">${i.spec||''}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center">${i.qty}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center">${fmt(i.price)}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center">${fmt(i.supply)}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center">${fmt(i.tax)}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center;font-weight:700">${fmt(i.total)}</td><td style="border:1px solid #ccc;padding:3px 5px;text-align:center">${TAXF[i.tax_type]}</td></tr>`).join('')}${Array(Math.max(0,5-t.items.length)).fill(`<tr>${Array(7).fill('<td style="border:1px solid #ccc;padding:3px 5px">&nbsp;</td>').join('')}</tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;justify-content:flex-end;gap:18px;padding:7px 12px;font-size:12px;font-weight:700;border-top:2px solid #000"><span>공급가액: <b>${fmt(t.supply_total)}원</b></span><span>세액: <b>${fmt(t.tax_total)}원</b></span><span style="font-size:13px;color:#1a56db">합계: <b>${fmt(t.grand_total)}원</b></span></div>
+    <div style="padding:7px 12px;font-size:10px;color:#888;border-top:1px solid #ccc;display:flex;justify-content:space-between"><span>비고: ${t.memo||'없음'}</span><span>인&nbsp;&nbsp;&nbsp;(인)</span></div>
+  </div>`;
+}
+function openTI(txId){go('taxinv');setTimeout(()=>{const el=document.getElementById('tiSel');if(el){el.value=txId;rc();}},50);}
+
+// ═══ ALERTS ═══
+function rAlerts(){
+  const thr=DB.settings.thr;
+  const over=DB.partners.filter(p=>getBal(p.id)>thr).sort((a,b)=>getBal(b.id)-getBal(a.id));
+  const warn=DB.partners.filter(p=>{const b=getBal(p.id);return b>0&&b<=thr;}).sort((a,b)=>getBal(b.id)-getBal(a.id));
+  const ok=DB.partners.filter(p=>getBal(p.id)<=0);
+  return`<div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">미수금 알림</span><span class="tsm tmuted">기준: <b>${fmt(thr)}원</b> 초과 시 경고</span></div><div class="cb">
+    ${over.length?`<div style="margin-bottom:13px"><div style="font-size:12px;font-weight:700;color:var(--err);margin-bottom:7px">🚨 경고 (${over.length}개)</div>${over.map(p=>`<div class="abl a-rd"><span style="flex:1"><b>${p.name}</b> ${p.contact?'· '+p.contact:''}</span><span style="font-size:13px;font-weight:800">${fmt(getBal(p.id))}원</span><button class="btn bs" style="font-size:10px;padding:3px 7px" onclick="go('pdetail','${p.id}')">상세</button></div>`).join('')}</div>`:''}
+    ${warn.length?`<div style="margin-bottom:13px"><div style="font-size:12px;font-weight:700;color:var(--wrn);margin-bottom:7px">⚠ 주의 (${warn.length}개)</div>${warn.map(p=>`<div class="abl a-og"><span style="flex:1"><b>${p.name}</b></span><span style="font-size:13px;font-weight:800">${fmt(getBal(p.id))}원</span><button class="btn bs" style="font-size:10px;padding:3px 7px" onclick="go('pdetail','${p.id}')">상세</button></div>`).join('')}</div>`:''}
+    ${ok.length?`<div><div style="font-size:12px;font-weight:700;color:var(--ok);margin-bottom:7px">✅ 정상 (${ok.length}개)</div>${ok.map(p=>`<div class="abl a-gn"><span style="flex:1"><b>${p.name}</b></span><span style="font-weight:800">${fmt(getBal(p.id))}원</span></div>`).join('')}</div>`:''}
+  </div></div>
+  <div class="card"><div class="ch"><span class="ct">알림 기준 설정</span></div><div class="cb">
+    <div class="fg" style="max-width:300px"><label class="fl">경고 기준금액 (원)</label><input class="fi" id="thrv" type="number" value="${thr}"><span class="tsm tmuted mt8">이 금액 초과 시 빨간 경고 표시</span></div>
+    <button class="btn bp mt12" onclick="svThr()">저장</button>
+  </div></div>`;
+}
+function svThr(){DB.settings.thr=parseFloat(document.getElementById('thrv').value)||0;svDB();chkAlerts();rc();}
+
+// ═══ GOOGLE SHEETS ═══
+function rGSheets(){
+  const s=DB.settings;
+  return`<div style="max-width:660px">
+  <div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">구글시트 자동 동기화</span>
+    <div class="flex aic gap6">
+      <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${GS_TIMER?'#0d9f6e':'#94a3b8'}"></span>
+      <span class="tsm tmuted">${GS_TIMER?'자동동기화 실행 중':'꺼짐'}</span>
+    </div></div>
+  <div class="cb">
+    <div style="background:var(--okl);border:1px solid #6ee7b7;border-radius:var(--r);padding:12px 14px;font-size:12px;color:#065f46;margin-bottom:14px">
+      ✅ <b>Apps Script 연동 완료!</b> API 키 없이 구글시트에 직접 저장됩니다.
+    </div>
+    <div class="g2 g22" style="margin-bottom:14px">
+      <div class="fg"><label class="fl">자동동기화 주기 (분)</label><input class="fi" id="gsInt" type="number" min="5" max="1440" value="${s.gs_interval||30}"><span class="tsm tmuted" style="margin-top:3px">설정한 시간마다 구글시트에 자동 저장</span></div>
+      <div class="fg"><label class="fl">자동동기화 활성화</label><div class="flex aic gap6" style="margin-top:8px"><input type="checkbox" id="gsAuto" ${s.gs_auto?'checked':''} style="width:16px;height:16px"><label for="gsAuto" style="font-size:12px;cursor:pointer">앱 시작 시 자동 활성화</label></div></div>
+    </div>
+    <div class="flex gap6 fw">
+      <button class="btn bp" onclick="gsSave()">💾 설정 저장</button>
+      <button class="btn bs" onclick="gsTest()">🔗 연결 테스트</button>
+      <button class="btn bok" style="font-size:13px;padding:8px 16px" onclick="gsPushAll()">⬆ 지금 구글시트에 동기화</button>
+      ${GS_TIMER?`<button class="btn bw" onclick="stopGSSync();rc()">⏹ 자동동기화 중지</button>`:`<button class="btn bok" onclick="gsSave();startGSSync();rc()">▶ 자동동기화 시작</button>`}
+    </div>
+    <div id="gsr" style="margin-top:10px"></div>
+  </div></div>
+
+  <div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">동기화 대상</span></div><div class="cb">
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:12px">
+      ${[['거래처','거래처 목록·미수금'],['거래내역','날짜·품목·금액'],['지급내역','날짜·방법·금액'],['미수금현황','거래처별 잔액']].map(([n,d])=>`<div style="background:#f8fafc;border-radius:var(--r);padding:10px;border:1px solid var(--bd);text-align:center"><div style="font-weight:700;margin-bottom:3px">${n}</div><div class="tsm tmuted">${d}</div></div>`).join('')}
+    </div>
+  </div></div>
+
+  <div class="card"><div class="ch"><span class="ct">현재 데이터 현황</span></div><div class="cb">
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-bottom:14px">
+      <div style="background:#f8fafc;border-radius:var(--r);padding:12px"><div style="font-size:18px;font-weight:800;color:var(--pri)">${DB.partners.length}</div><div style="color:var(--mu);font-size:11px;margin-top:2px">거래처</div></div>
+      <div style="background:#f8fafc;border-radius:var(--r);padding:12px"><div style="font-size:18px;font-weight:800;color:var(--ok)">${DB.transactions.length}</div><div style="color:var(--mu);font-size:11px;margin-top:2px">거래내역</div></div>
+      <div style="background:#f8fafc;border-radius:var(--r);padding:12px"><div style="font-size:18px;font-weight:800;color:var(--wrn)">${DB.payments.length}</div><div style="color:var(--mu);font-size:11px;margin-top:2px">지급내역</div></div>
+    </div>
+    <button class="btn bok" style="width:100%;justify-content:center;padding:10px;font-size:13px" onclick="gsPushAll()">⬆ 전체 데이터 구글시트에 저장</button>
+  </div></div>
+  </div>`;
+}
+
+function gsSave(){
+  DB.settings.gs_interval=parseInt(document.getElementById('gsInt').value)||30;
+  DB.settings.gs_auto=document.getElementById('gsAuto').checked;
+  svDB();
+  if(DB.settings.gs_auto)startGSSync();
+  else stopGSSync();
+  showGSR('ok','✅ 설정이 저장되었습니다.');
+}
+function showGSR(t,m){const el=document.getElementById('gsr');if(!el)return;const cls={ok:'gs-ok',er:'gs-er',wn:'gs-wn'}[t]||'gs-wn';el.innerHTML=`<div class="gs-s ${cls}">${m}</div>`;}
+
+// ═══ SETTINGS ═══
+function rSettings(){
+  const s=DB.settings;
+  return`<div style="max-width:580px">
+  <div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">회사 정보</span></div><div class="cb">
+    <div class="g2 g22">
+      <div class="fg"><label class="fl">회사명</label><input class="fi" id="sCo" value="${s.company||''}"></div>
+      <div class="fg"><label class="fl">사업자번호</label><input class="fi" id="sBn" value="${s.biz_no||''}"></div>
+      <div class="fg"><label class="fl">대표자</label><input class="fi" id="sRep" value="${s.rep||''}"></div>
+      <div class="fg"><label class="fl">주소</label><input class="fi" id="sAddr" value="${s.addr||''}"></div>
+    </div>
+    <button class="btn bp mt12" onclick="svSet()">저장</button>
+  </div></div>
+  <div class="card" style="margin-bottom:13px"><div class="ch"><span class="ct">계정 변경</span></div><div class="cb">
+    <div class="g2 g23">
+      <div class="fg"><label class="fl">아이디</label><input class="fi" id="sId" value="${s.id||'admin'}"></div>
+      <div class="fg"><label class="fl">새 비밀번호</label><input class="fi" id="sPw" type="password" placeholder="변경 시 입력"></div>
+      <div class="fg"><label class="fl">비밀번호 확인</label><input class="fi" id="sPw2" type="password" placeholder="다시 입력"></div>
+    </div>
+    <button class="btn bp mt12" onclick="svLogin()">변경</button>
+    <span id="smsg" style="margin-left:10px;font-size:12px"></span>
+  </div></div>
+  <div class="card"><div class="ch"><span class="ct">데이터 관리</span></div><div class="cb">
+    <div class="flex gap8 fw">
+      <button class="btn bok" onclick="doExport()">📤 엑셀 저장</button>
+      <button class="btn bs" onclick="trigImp()">📥 불러오기</button>
+      <button class="btn ber" onclick="resetDB()">🗑 전체 초기화</button>
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:var(--mu)">저장: 거래처 ${DB.partners.length}개 · 거래 ${DB.transactions.length}건 · 지급 ${DB.payments.length}건</div>
+  </div></div>
+  </div>`;
+}
+function svSet(){DB.settings.company=document.getElementById('sCo').value;DB.settings.biz_no=document.getElementById('sBn').value;DB.settings.rep=document.getElementById('sRep').value;DB.settings.addr=document.getElementById('sAddr').value;svDB();alert('저장되었습니다.');}
+function svLogin(){
+  const id=document.getElementById('sId').value.trim();const pw=document.getElementById('sPw').value;const pw2=document.getElementById('sPw2').value;const msg=document.getElementById('smsg');
+  if(!id){msg.textContent='아이디를 입력하세요';msg.style.color='var(--err)';return;}
+  if(pw&&pw!==pw2){msg.textContent='비밀번호 불일치';msg.style.color='var(--err)';return;}
+  DB.settings.id=id;if(pw)DB.settings.pw=pw;svDB();document.getElementById('udisp').textContent=id;msg.textContent='변경 완료';msg.style.color='var(--ok)';setTimeout(()=>{if(msg)msg.textContent='';},3000);
+}
+function resetDB(){if(!confirm('모든 데이터가 삭제됩니다. 계속하시겠습니까?'))return;if(!confirm('한 번 더 확인합니다. 삭제 후 복구 불가합니다.'))return;DB.partners=[];DB.transactions=[];DB.payments=[];DB.items={};svDB();chkAlerts();rc();}
+
+// ═══ EXCEL ═══
+function doExport(){
+  if(!window.XLSX){alert('잠시 후 다시 시도해주세요');return;}
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(DB.partners.map(p=>({거래처명:p.name,사업자번호:p.biz_no||'',담당자:p.contact||'',연락처:p.phone||'',이메일:p.email||'',기초미수금:p.initial_receivable||0,현재미수금:getBal(p.id)}))),'거래처');
+  const txRows=[];DB.transactions.forEach(t=>t.items.forEach((item,i)=>txRows.push({날짜:t.date,거래처:gPN(t.partner_id),품목:item.name,규격:item.spec||'',부가세:TAXF[item.tax_type],수량:item.qty,단가:item.price,공급가액:item.supply,세액:item.tax,합계:item.total,비고:i===0?t.memo||'':''})));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(txRows),'거래내역');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(DB.payments.map(py=>({날짜:py.date,거래처:gPN(py.partner_id),지급방법:PM[py.method]||py.method,금액:py.amount,비고:py.memo||''}))),'지급내역');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(DB.partners.map(p=>{const s=DB.transactions.filter(t=>t.partner_id===p.id).reduce((a,t)=>a+t.grand_total,0);const pd=DB.payments.filter(py=>py.partner_id===p.id).reduce((a,py)=>a+py.amount,0);return{거래처:p.name,기초미수금:p.initial_receivable||0,총매입:s,총지급:pd,현재미수금:getBal(p.id)};})),'미수금현황');
+  XLSX.writeFile(wb,'거래관리_'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.xlsx');
+}
+function trigImp(){document.getElementById('impf').click();}
+function handleImp(ev){
+  const file=ev.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{const wb=XLSX.read(e.target.result,{type:'array'});
+      if(wb.SheetNames.includes('거래처')){const rows=XLSX.utils.sheet_to_json(wb.Sheets['거래처']);if(rows.length&&confirm(`거래처 ${rows.length}개를 추가할까요?`)){rows.forEach(r=>{if(r['거래처명']&&!DB.partners.find(p=>p.name===r['거래처명']))DB.partners.push({id:gid(),name:r['거래처명'],biz_no:r['사업자번호']||'',contact:r['담당자']||'',phone:r['연락처']||'',email:r['이메일']||'',initial_receivable:r['기초미수금']||0});});}}
+      svDB();rc();chkAlerts();alert('불러오기 완료');
+    }catch(err){alert('파일 오류: '+err.message);}
+    ev.target.value='';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ═══ MODAL ═══
+function openM(sz,title,body,footer){document.getElementById('mc').innerHTML=`<div class="moverlay" onclick="if(event.target===this)closeM()"><div class="modal ${sz}"><div class="mh"><span class="mt2">${title}</span><button class="xbtn" onclick="closeM()">×</button></div><div class="mb2">${body}</div>${footer?`<div class="mf">${footer}</div>`:''}</div></div>`;}
+function closeM(){document.getElementById('mc').innerHTML='';}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeM();});
+
+// ═══ FIREBASE 자동저장/자동복원 ═══
+const FB_CONFIG={
+  apiKey:"AIzaSyAOsLUnvj_rYH2-nRwm7ZkLJhxOTZE5S6g",
+  authDomain:"my-erp-e3c9d.firebaseapp.com",
+  projectId:"my-erp-e3c9d",
+  storageBucket:"my-erp-e3c9d.firebasestorage.app",
+  messagingSenderId:"933731022336",
+  appId:"1:933731022336:web:157b50bdfe104636ec8ae5"
+};
+const FB_DOC='erp/main';
+let fbDb=null, fbReady=false, fbSaveTimer=null, fbBusy=false;
+
+function fbStatus(msg,color){
+  const el=document.getElementById('sync-status');
+  if(el)el.innerHTML=msg?`<span class="sync-dot" style="background:${color||'#94a3b8'}"></span>${msg}`:'';
+}
+
+async function initFB(){
+  try{
+    const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
+    const {getFirestore,doc,getDoc,setDoc}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const app=initializeApp(FB_CONFIG);
+    fbDb=getFirestore(app);
+    window._fb={doc,getDoc,setDoc};
+    fbReady=true;
+    fbStatus('클라우드 연결됨','#0d9f6e');
+    return true;
+  }catch(e){
+    fbReady=false;
+    fbStatus('클라우드 연결 실패(로컬만 사용)','#e02424');
+    console.log('FB init error:',e);
+    return false;
+  }
+}
+
+// 파이어베이스에서 전체 DB 읽기
+async function fbLoad(){
+  if(!fbReady)return null;
+  try{
+    const {doc,getDoc}=window._fb;
+    const snap=await getDoc(doc(fbDb,'erp','main'));
+    if(snap.exists()){
+      const d=snap.data();
+      if(d && d.payload){return JSON.parse(d.payload);}
+    }
+    return null;
+  }catch(e){console.log('FB load error:',e);return null;}
+}
+
+// 파이어베이스에 전체 DB 저장 (단일 문서, 통째로 — 부분삭제 손실 원천차단)
+async function fbSave(){
+  if(!fbReady||fbBusy)return;
+  fbBusy=true;
+  try{
+    const {doc,setDoc}=window._fb;
+    const payload=JSON.stringify(DB);
+    await setDoc(doc(fbDb,'erp','main'),{
+      payload,
+      counts:{p:DB.partners.length,t:DB.transactions.length,y:DB.payments.length},
+      updatedAt:new Date().toISOString()
+    });
+    fbStatus('클라우드 저장완료 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),'#0d9f6e');
+  }catch(e){
+    fbStatus('클라우드 저장오류(로컬은 정상)','#e02424');
+    console.log('FB save error:',e);
+  }finally{fbBusy=false;}
+}
+
+// 연속 저장 시 과도한 쓰기 방지 (2초 디바운스)
+function fbSaveDebounced(){
+  if(!fbReady)return;
+  clearTimeout(fbSaveTimer);
+  fbSaveTimer=setTimeout(fbSave,2000);
+}
+
+// ═══ 자동 엑셀 백업 (하루 1회 첫 접속 시 디스크로 저장) ═══
+function autoExcelBackup(){
+  try{
+    const today=new Date().toISOString().slice(0,10);
+    const last=localStorage.getItem('erpv4_lastXlsxBackup');
+    if(last===today)return; // 오늘 이미 백업함
+    if(!DB.partners.length&&!DB.transactions.length)return; // 빈 데이터면 스킵
+    if(!window.XLSX)return;
+    doExport(); // 기존 엑셀 저장 함수 재사용
+    localStorage.setItem('erpv4_lastXlsxBackup',today);
+    console.log('자동 엑셀 백업 완료:',today);
+  }catch(e){console.log('auto backup error:',e);}
+}
+
+// ═══ 자동 시작 (파이어베이스 우선 복원) ═══
+async function bootApp(){
+  ldDB();               // 1) 로컬 먼저 로드
+  await initFB();       // 2) 파이어베이스 연결
+  const remote=await fbLoad();  // 3) 클라우드 데이터 읽기
+  const localCnt=(DB.partners?DB.partners.length:0)+(DB.transactions?DB.transactions.length:0)+(DB.payments?DB.payments.length:0);
+  if(remote){
+    const remoteCnt=(remote.partners?remote.partners.length:0)+(remote.transactions?remote.transactions.length:0)+(remote.payments?remote.payments.length:0);
+    // 안전장치: 클라우드가 로컬보다 데이터가 많거나 같으면 클라우드 사용(초기화 사고 방어)
+    // 로컬이 더 많으면(=클라우드가 오래됨) 로컬 유지 후 클라우드에 밀어올림
+    if(remoteCnt>=localCnt){
+      // settings는 로컬 우선 보존(로그인/회사정보)
+      const keepSettings=DB.settings;
+      DB=remote;
+      if(keepSettings&&keepSettings.id)DB.settings=Object.assign({},remote.settings||{},keepSettings);
+      if(!DB.items)DB.items={};
+      if(!DB.settings)DB.settings={};
+      try{localStorage.setItem('erpv4_gh',JSON.stringify(DB));}catch(e){}
+      console.log('클라우드에서 복원:',remoteCnt,'건');
+    }else{
+      console.log('로컬이 최신(로컬',localCnt,'>클라우드',remoteCnt,') → 클라우드 갱신');
+      fbSaveDebounced();
+    }
+  }else{
+    // 클라우드에 데이터 없음 → 현재 로컬을 최초 업로드
+    if(localCnt>0)fbSaveDebounced();
+  }
+  seed();
+  go("dash");
+  chkAlerts();
+  autoExcelBackup();  // 하루 1회 엑셀 자동백업
+}
+bootApp();
+</script>
+
+
+<script>window.WS_CURRENT_APP="purchase";</script>
+<!-- ===== Workspace Sidebar (PC only, hidden on mobile) ===== -->
+<style id="ws-launcher-style">
+@media (min-width: 1024px) {
+  body { padding-left: 220px !important; }
+  #ws-launcher {
+    position: fixed !important;
+    left: 0 !important; top: 0 !important; bottom: 0 !important;
+    width: 220px !important;
+    background: linear-gradient(180deg, #0a0d12 0%, #0f1320 100%) !important;
+    border-right: 1px solid rgba(255,255,255,0.08) !important;
+    z-index: 99999 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 22px 14px !important;
+    font-family: -apple-system, 'Segoe UI', 'Pretendard', sans-serif !important;
+    color: #f0f3f9 !important;
+    overflow-y: auto !important;
+    box-sizing: border-box !important;
+  }
+  #ws-launcher,
+  #ws-launcher *,
+  #ws-launcher *::before,
+  #ws-launcher *::after { box-sizing: border-box !important; }
+
+  #ws-launcher .ws-brand {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 0 8px 18px !important;
+    margin-bottom: 14px !important;
+    border-bottom: 1px solid rgba(255,255,255,0.06) !important;
+    background: transparent !important;
+  }
+  #ws-launcher .ws-logo {
+    width: 32px !important; height: 32px !important;
+    border-radius: 9px !important;
+    background: linear-gradient(135deg, #7c8cff 0%, #b67cff 50%, #ff7cae 100%) !important;
+    display: grid !important; place-items: center !important;
+    box-shadow: 0 6px 20px rgba(124,140,255,0.25) !important;
+    flex-shrink: 0 !important;
+  }
+  #ws-launcher .ws-logo svg { width: 16px !important; height: 16px !important; color: #fff !important; }
+  #ws-launcher .ws-title {
+    font-size: 14px !important; font-weight: 700 !important;
+    letter-spacing: -0.2px !important;
+    color: #f0f3f9 !important;
+    line-height: 1.2 !important;
+    background: transparent !important;
+  }
+  #ws-launcher .ws-sub {
+    font-size: 9px !important; color: #555c6e !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1.5px !important;
+    margin-top: 2px !important;
+    font-weight: 600 !important;
+    background: transparent !important;
+  }
+  #ws-launcher .ws-label {
+    font-size: 9px !important; color: #555c6e !important;
+    text-transform: uppercase !important;
+    letter-spacing: 2px !important;
+    font-weight: 600 !important;
+    padding: 0 12px !important;
+    margin-bottom: 8px !important;
+    background: transparent !important;
+  }
+  #ws-launcher .ws-nav {
+    display: flex !important; flex-direction: column !important;
+    gap: 3px !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  #ws-launcher a.ws-item,
+  #ws-launcher a.ws-item:link,
+  #ws-launcher a.ws-item:visited {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 9px 11px !important;
+    border-radius: 8px !important;
+    color: #8a93a6 !important;
+    text-decoration: none !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    border: 1px solid transparent !important;
+    transition: all 0.15s ease !important;
+    position: relative !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    width: auto !important;
+  }
+  #ws-launcher a.ws-item:hover {
+    background: rgba(255,255,255,0.04) !important;
+    color: #f0f3f9 !important;
+  }
+  #ws-launcher a.ws-item.ws-active,
+  #ws-launcher a.ws-item.ws-active:link,
+  #ws-launcher a.ws-item.ws-active:visited,
+  #ws-launcher a.ws-item.ws-active:hover {
+    background: rgba(124,140,255,0.15) !important;
+    color: #ffffff !important;
+    border-color: rgba(124,140,255,0.3) !important;
+  }
+  #ws-launcher a.ws-item.ws-active::before {
+    content: '' !important;
+    position: absolute !important;
+    left: 0 !important; top: 8px !important; bottom: 8px !important;
+    width: 2px !important;
+    background: linear-gradient(180deg, #7c8cff, #ff7cae) !important;
+    border-radius: 2px !important;
+    display: block !important;
+  }
+  /* 모든 자식 텍스트도 명시적으로 색상 적용 (앱 CSS의 span 오버라이드 방지) */
+  #ws-launcher a.ws-item > span {
+    color: inherit !important;
+    background: transparent !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+  }
+  #ws-launcher a.ws-item.ws-active > span:not(.ws-icon) {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+  }
+  #ws-launcher .ws-icon {
+    width: 26px !important; height: 26px !important;
+    border-radius: 7px !important;
+    display: grid !important; place-items: center !important;
+    font-size: 14px !important;
+    background: rgba(255,255,255,0.05) !important;
+    flex-shrink: 0 !important;
+    color: inherit !important;
+  }
+  #ws-launcher a.ws-active .ws-icon {
+    background: rgba(124,140,255,0.2) !important;
+  }
+  #ws-launcher .ws-foot {
+    margin-top: auto !important;
+    padding-top: 14px !important;
+    border-top: 1px solid rgba(255,255,255,0.06) !important;
+    font-size: 10px !important;
+    color: #555c6e !important;
+    text-align: center !important;
+    background: transparent !important;
+  }
+  #ws-launcher .ws-foot .ws-dot {
+    display: inline-block !important;
+    width: 6px !important; height: 6px !important;
+    border-radius: 50% !important;
+    background: #00d97e !important;
+    margin-right: 5px !important;
+    box-shadow: 0 0 6px #00d97e !important;
+  }
+}
+@media (max-width: 1023px) {
+  #ws-launcher { display: none !important; }
+}
+@media print {
+  #ws-launcher { display: none !important; }
+  body { padding-left: 0 !important; }
+}
+</style>
+
+<aside id="ws-launcher">
+  <div class="ws-brand">
+    <div class="ws-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    </div>
+    <div>
+      <div class="ws-title">Workspace</div>
+      <div class="ws-sub">Console</div>
+    </div>
+  </div>
+  <div class="ws-label">Applications</div>
+  <nav class="ws-nav">
+    <a class="ws-item" data-app="daily-report" href="https://charllottesooh.github.io/Daily-account-report/">
+      <span class="ws-icon">📊</span><span>일일보고</span>
+    </a>
+    <a class="ws-item" data-app="purchase" href="https://charllottesooh.github.io/franchise-hub/purchase/">
+      <span class="ws-icon">💳</span><span>일일결제</span>
+    </a>
+    <a class="ws-item" data-app="franchise-hub" href="https://charllottesooh.github.io/franchise-hub/">
+      <span class="ws-icon">🏢</span><span>가맹점통합관리</span>
+    </a>
+    <a class="ws-item" data-app="production" href="https://charllottesooh.github.io/production_erp/">
+      <span class="ws-icon">🏭</span><span>제품생산 ERP</span>
+    </a>
+  </nav>
+  <div class="ws-foot"><span class="ws-dot"></span>Workspace v2</div>
+</aside>
+
+<script>
+(function(){
+  var current = window.WS_CURRENT_APP || '';
+  if (!current) return;
+  var items = document.querySelectorAll('#ws-launcher a.ws-item');
+  items.forEach(function(el){
+    if (el.dataset.app === current) el.classList.add('ws-active');
+  });
+})();
+</script>
+<!-- ===== /Workspace Sidebar ===== -->
+
+
+<a id="hubBack" href="../#/list">&larr; 가맹점통합관리</a>
+</body></html>

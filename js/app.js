@@ -60,6 +60,8 @@ watchAuth(user => {
   $('#loading').classList.add('hidden');
   if (!user) { unsubscribeAll(); $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); return; }
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  const nx = new URLSearchParams(location.search).get('next');
+  if (nx && /^\/franchise-hub\/(sijae|purchase)\/$/.test(nx)) { location.replace(nx); return; }
   $('#who').textContent = user.email;
   setTimeout(async () => { const due = await backupDue(); if (due !== false) { const t = $('#toast'); t.innerHTML = `엑셀 백업 ${due ? '30일 경과 (마지막 ' + due + ')' : '기록 없음'} — <a href="#/backup" style="color:#fff;text-decoration:underline">백업하기</a>`; t.style.pointerEvents = 'auto'; t.classList.add('show'); setTimeout(() => { t.classList.remove('show'); t.style.pointerEvents = 'none'; }, 9000); } }, 2500);
   subscribeAll((col, err) => {
