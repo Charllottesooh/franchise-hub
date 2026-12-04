@@ -44,7 +44,7 @@ export function subscribeAll(onChange) {
 export function unsubscribeAll() { unsubs.forEach(u => u()); unsubs = []; }
 
 const clean = o => { const r = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined && k !== 'id') r[k] = v; return r; };
-const find = (c, id) => state[c].find(x => x.id === id) || null;
+const find = (c, id) => (state[c] || []).find(x => x.id === id) || null;
 
 /**
  * ops: [{ col, id?, data?, del?:true, merge?:true }]
@@ -109,4 +109,10 @@ export async function bulkUpsert(col, rows, reason, onProgress) {
     onProgress && onProgress(Math.min(i + 400, rows.length), rows.length);
   }
   return rows.length;
+}
+
+export async function getSetting(id) {
+  const { getDoc } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+  const s = await getDoc(doc(fs, 'settings', id));
+  return s.exists() ? s.data() : null;
 }

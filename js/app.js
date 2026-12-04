@@ -6,6 +6,7 @@ import { renderRuns, renderRun } from './runs.js';
 import { renderMarginList, renderMargin } from './margin.js';
 import { renderContracts, renderInspections, renderTrainings } from './ops.js';
 import { renderAds, renderAd } from './ads.js';
+import { renderBackup, backupDue } from './backup.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -60,6 +61,7 @@ watchAuth(user => {
   if (!user) { unsubscribeAll(); $('#app').classList.add('hidden'); $('#login').classList.remove('hidden'); return; }
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#who').textContent = user.email;
+  setTimeout(async () => { const due = await backupDue(); if (due !== false) { const t = $('#toast'); t.innerHTML = `엑셀 백업 ${due ? '30일 경과 (마지막 ' + due + ')' : '기록 없음'} — <a href="#/backup" style="color:#fff;text-decoration:underline">백업하기</a>`; t.style.pointerEvents = 'auto'; t.classList.add('show'); setTimeout(() => { t.classList.remove('show'); t.style.pointerEvents = 'none'; }, 9000); } }, 2500);
   subscribeAll((col, err) => {
     if (err) { toast('데이터 불러오기 오류: ' + err.code); return; }
     const s = $('#sync'); s.textContent = state.pending ? '● 저장 대기 중' : '● 동기화됨'; s.className = 'sync ' + (state.pending ? 'wait' : 'ok');
@@ -83,7 +85,7 @@ function render(fromData = false) {
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list') || (page === 'run' && a.dataset.nav === 'runs') || (page === 'ad' && a.dataset.nav === 'ads')));
   // 데이터 갱신으로 재렌더링될 때 입력 중인 필터 포커스 유지
   const key = h;
-  if (fromData && key === routeKey && (page === 'import' || page === 'audit')) return;
+  if (fromData && key === routeKey && (page === 'import' || page === 'audit' || page === 'backup')) return;
   if (fromData && key === routeKey && page === 'margin' && !arg) return;
   if (fromData && key === routeKey && ['contracts', 'inspections', 'trainings', 'ad', 'ads'].includes(page) && ((document.activeElement?.type === 'text') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'margin' && ((document.activeElement?.type === 'text' || document.activeElement?.type === 'search') || !$('#modal').classList.contains('hidden'))) return;
@@ -104,6 +106,7 @@ function render(fromData = false) {
   else if (page === 'inspections') keepScroll(() => renderInspections(view, toast), fromData);
   else if (page === 'trainings') keepScroll(() => renderTrainings(view, toast), fromData);
   else if (page === 'ads') renderAds(view, toast);
+  else if (page === 'backup') renderBackup(view, toast);
   else if (page === 'ad') keepScroll(() => renderAd(view, decodeURIComponent(arg), toast), fromData);
   else renderList();
 }
