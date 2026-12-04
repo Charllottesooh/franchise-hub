@@ -13,6 +13,8 @@ const ITEMS = {
 const S = { y: new Date().getFullYear(), item: 'posSupply', q: '', region: '', tab: 'month' };
 const months = y => Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
 const key = (id, m) => `${id}_${m}`;
+// 기초자료 일괄 업로드로 여러 달 합계를 한 달에 넣은 경우 (본부 출고 공급가액)
+const MERGED = { 2026: { into: '2026-05', from: ['2026-01', '2026-02', '2026-03', '2026-04'], note: '2026년 1~5월 본부 출고 매출은 월별 자료가 없어, 1~5월 합계를 5월분으로 합산하여 기초자료로 업로드했습니다 (2026-12-04 일괄 업로드). 1~4월 칸은 비어 있고 5월 칸이 1~5월 합계입니다.' } };
 let toastFn = () => {};
 
 function activeStores(y) {
@@ -76,6 +78,8 @@ function body() {
   const it = ITEMS[S.item], ms = months(S.y), stores = activeStores(S.y);
   if (!state.ready[it.col]) { el.innerHTML = `<div class="card empty">데이터를 불러오지 못했습니다. Firestore 보안 규칙이 새 버전으로 게시되었는지 확인하세요.</div>`; return; }
   const vm = valMap(it.col, S.item);
+  const mg = S.item === 'supply' ? MERGED[S.y] : null;
+  const merged = m => mg && mg.from.includes(m), into = m => mg && mg.into === m;
   const colTot = ms.map(() => 0); let grand = 0;
   const rows = stores.map(s => {
     let rt = 0;
@@ -84,16 +88,18 @@ function body() {
       if (typeof v === 'number') { rt += v; colTot[i] += v; }
       return it.edit
         ? `<td class="num cell"><input class="mcell" data-id="${esc(s.id)}" data-m="${m}" value="${typeof v === 'number' ? fmt(v) : ''}"></td>`
-        : `<td class="num">${typeof v === 'number' ? fmt(v) : ''}</td>`;
+        : merged(m) && typeof v !== 'number' ? `<td class="num muted" title="${esc(mg.note)}" style="font-size:11px">5월 합산</td>`
+        : `<td class="num"${into(m) ? ` title="${esc(mg.note)}"` : ''}>${typeof v === 'number' ? fmt(v) : ''}${into(m) && typeof v === 'number' ? '<div class="muted" style="font-size:10px">1~5월 합계</div>' : ''}</td>`;
     }).join('');
     grand += rt;
     return `<tr><td class="id">${esc(s.id)}</td><td><a href="#/store/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a>${s.closeDate ? ` <span class="badge b-폐점">${esc(s.closeDate.slice(0, 7))} 폐점</span>` : ''}</td>${cells}<td class="num"><b>${rt ? fmt(rt) : ''}</b></td></tr>`;
   }).join('');
   const filled = stores.filter(s => ms.some(m => typeof vm.get(key(s.id, m)) === 'number')).length;
   el.innerHTML = `
+  ${mg ? `<p class="note" style="border-color:#C8102E"><b>※ 기초자료 안내</b> ${esc(mg.note)}</p>` : ''}
   <p class="note">${it.label} · ${stores.length}개 점포 중 ${filled}곳 입력됨 ${it.edit ? '· 칸을 고친 뒤 다른 칸으로 이동하면 바로 저장됩니다 (금액은 원 단위)' : '· 매출시재 출고 내역 합계 (읽기 전용)'}</p>
-  <div class="tbl-wrap"><table class="mgrid"><thead><tr><th>점포ID</th><th>점포명</th>${ms.map(m => `<th class="num">${Number(m.slice(5))}월</th>`).join('')}<th class="num">합계</th></tr></thead>
-  <tbody><tr class="total"><td></td><td>합계</td>${colTot.map(v => `<td class="num">${v ? fmt(v) : ''}</td>`).join('')}<td class="num">${fmt(grand)}</td></tr>${rows}</tbody></table></div>`;
+  <div class="tbl-wrap"><table class="mgrid"><thead><tr><th>점포ID</th><th>점포명</th>${ms.map(m => `<th class="num">${Number(m.slice(5))}월${into(m) ? '<br><span style="font-weight:400;font-size:10px">(1~5월 합계)</span>' : ''}</th>`).join('')}<th class="num">합계</th></tr></thead>
+  <tbody><tr class="total"><td></td><td>합계</td>${colTot.map((v, i) => `<td class="num">${v ? fmt(v) : merged(ms[i]) ? '<span class="muted" style="font-size:11px">5월 합산</span>' : ''}</td>`).join('')}<td class="num">${fmt(grand)}</td></tr>${rows}</tbody></table></div>`;
   if (it.edit) el.querySelectorAll('.mcell').forEach(inp => {
     inp.onfocus = () => { inp.dataset.old = inp.value; inp.value = inp.value.replace(/,/g, ''); inp.select(); };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } };
