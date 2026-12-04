@@ -1,8 +1,8 @@
 // 매출시재(SIJAE-2607) 읽기 전용 연결: 출고 내역을 점포별·월별로 합산
-// ※ 매출시재 DB에는 '매장(거래처) 등록·코드 변경'만 씀. 매출·입금 등 다른 자료는 조회만
+// ※ 매출시재 DB 쓰기: 매장 등록·코드 변경, 그리고 2026 기초자료 일괄 업로드(bulk 함수들)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, query, where, getDocs, doc, setDoc, serverTimestamp, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, query, where, getDocs, doc, setDoc, serverTimestamp, limit, orderBy, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const SIJAE_CONFIG = {
   apiKey: 'AIzaSyCwczMPx-W07iuv3YCLtbymAjoPOb-xpP4',
@@ -97,4 +97,42 @@ export async function removeAutoStore(sid, code) {
 export async function markStoreDeleted(sid) {
   const db = await conn();
   await setDoc(doc(db, 'stores', String(sid)), { _deleted: true, _u: serverTimestamp() }, { merge: true });
+}
+
+/* ---------- 2026 기초자료 일괄 업로드 ---------- */
+export async function bulkSnapshot(from, to) {
+  const db = await conn();
+  const live = snap => snap.docs.map(d => ({ _doc: d.id, ...d.data() })).filter(x => !x._deleted);
+  const [stores, accounts, sales, deps] = await Promise.all([
+    getDocs(collection(db, 'stores')), getDocs(collection(db, 'accounts')),
+    getDocs(query(collection(db, 'sales'), where('date', '>=', from), where('date', '<=', to))),
+    getDocs(query(collection(db, 'deposit'), where('date', '>=', from), where('date', '<=', to)))]);
+  const maxId = async col => { const q = await getDocs(query(collection(db, col), orderBy('id', 'desc'), limit(1))); return Number(q.docs[0]?.data().id) || 0; };
+  return { stores: live(stores), accounts: live(accounts), salesInRange: live(sales), depsInRange: live(deps), maxSales: await maxId('sales'), maxDep: await maxId('deposit') };
+}
+
+async function writeChunks(items, onProgress, label) {
+  const db = await conn();
+  for (let i = 0; i < items.length; i += 400) {
+    const b = writeBatch(db);
+    for (const [col, id, data, merge] of items.slice(i, i + 400)) b.set(doc(db, col, String(id)), { ...data, _u: serverTimestamp() }, merge ? { merge: true } : {});
+    await b.commit();
+    onProgress && onProgress(`${label} ${Math.min(i + 400, items.length)}/${items.length}`);
+  }
+}
+
+// items: [col, docId, data, merge]
+export async function bulkWrite(items, onProgress, label = '매출시재 저장') { await writeChunks(items, onProgress, label); }
+
+export async function bulkRollback(batchId, backup, onProgress) {
+  const db = await conn();
+  const items = [];
+  for (const col of ['sales', 'deposit']) {
+    const snap = await getDocs(query(collection(db, col), where('importBatch', '==', batchId)));
+    snap.docs.forEach(d => items.push([col, d.id, { _deleted: true }, true]));
+  }
+  for (const s of backup.stores || []) items.push(['stores', s.doc, { initBalance: s.initBalance ?? 0 }, true]);
+  for (const a of backup.accounts || []) items.push(['accounts', a.doc, { curAmt: a.curAmt ?? 0 }, true]);
+  await writeChunks(items, onProgress, '되돌리는 중');
+  return items.length;
 }

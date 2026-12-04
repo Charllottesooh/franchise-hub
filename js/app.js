@@ -7,6 +7,7 @@ import { renderMarginList, renderMargin } from './margin.js';
 import { renderContracts, renderInspections, renderTrainings } from './ops.js';
 import { renderAds, renderAd } from './ads.js';
 import { renderBackup, backupDue } from './backup.js';
+import { bulkCardHtml, bindBulk } from './bulk2026.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -414,7 +415,7 @@ function editStoreForm(s) {
 
 /* ---------- 엑셀 업로드 (초기 데이터) ---------- */
 function renderImport() {
-  view.innerHTML = `<div class="page-head"><div><h1>엑셀 업로드</h1><div class="sub">초기 데이터 일괄 등록</div></div></div><div class="card"><h2>파일 선택</h2>
+  view.innerHTML = `<div class="page-head"><div><h1>엑셀 업로드</h1><div class="sub">초기 데이터 일괄 등록</div></div></div>${bulkCardHtml()}<div class="card"><h2>점포 마스터 초기 데이터</h2>
     <p class="hint">"가맹점마스터_초기데이터.xlsx" 형식(시트: 점포 / 운영차수 / 변경이력 / 휴점이력)을 올립니다.<br>
     <b>이미 등록된 점포ID·차수ID는 건너뜁니다</b> (기존 데이터를 덮어쓰지 않음). 변경이력·휴점이력은 점포가 처음 등록될 때만 함께 올라갑니다.</p>
     <input type="file" id="file" accept=".xlsx,.xls" style="max-width:420px">
@@ -425,6 +426,7 @@ function renderImport() {
     <div class="card"><h2>연간 매출 자료 (정보공개서 산정자료)</h2>
     <p class="hint">시트 "연간매출" (점포ID, 연도, 산정구분, 매출근거, 본부공급가액, POS매출1, POS매출2, 반영개월, 연간매출액, 출처). 같은 점포·연도가 있으면 새 값으로 바뀝니다.</p>
     <input type="file" id="afile" accept=".xlsx,.xls" style="max-width:420px"><p id="aprog" class="hint"></p></div>`;
+  bindBulk(toast);
   const MCOLS = [['feeAmount', '가맹금', 'n'], ['feeDepositDate', '가맹금예치일자', 'd'], ['feeReceiveDate', '가맹금모계좌수령일자', 'd'], ['feeNote', '가맹금비고', 't'],
     ['depAmount', '보증금', 'n'], ['depDepositDate', '보증금예치일자', 'd'], ['depReceiveDate', '보증금모계좌수령일자', 'd'], ['depNote', '보증금비고', 't'], ['internalMemo', '내부메모', 't']];
   $('#mtpl').onclick = () => {

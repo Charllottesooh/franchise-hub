@@ -1,0 +1,235 @@
+// 2026 기초자료 일괄 업로드: 초기미수금(2025-12-31) · 1~5월 공급매출 · 1~5월 통장거래 · 통장 기초잔액 · POS 월매출
+// 매출시재 원장(sales/deposit/stores/accounts)과 통합관리 posMonthly에 저장. 업로드 묶음ID로 되돌리기 가능
+import { state, commit, bulkUpsert, getSetting } from './db.js';
+import { toYMD, toNum, fmt, esc } from './util.js';
+import { bulkSnapshot, bulkWrite, bulkRollback } from './sijae.js';
+
+const FROM = '2026-01-01', TO = '2026-05-31';
+const POS_MONTHS = Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`);
+const ACC = { code: 'ACC001', bank: '기업', accNo: '148-023233-04-166' };
+const EXAMPLE = 'V00000';
+const SHEETS = { init: '초기미수금', sales: '매출(공급)', bank: '통장거래', open: '통장기초잔액', pos: 'POS월매출' };
+
+let P = null;   // 검사 결과
+const $ = s => document.querySelector(s);
+
+export function bulkCardHtml() {
+  return `<div class="card" id="b26"><h2>2026년 기초자료 일괄 업로드</h2>
+  <p class="hint">"2026_기초자료_일괄업로드_양식.xlsx"를 올립니다. 먼저 <b>검사 결과</b>를 보여주고, 확인을 눌러야 저장됩니다.<br>
+  저장 전 현재 초기미수금·통장 기초잔액을 자동 백업하며, 아래 <b>되돌리기</b>로 업로드 전 상태로 돌릴 수 있습니다.</p>
+  <input type="file" id="b26file" accept=".xlsx,.xls" style="max-width:420px"> <span id="b26msg" class="hint"></span>
+  <div id="b26out" style="margin-top:12px"></div><div id="b26hist" style="margin-top:10px"></div></div>`;
+}
+
+export function bindBulk(toast) {
+  $('#b26file').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    msg('파일 확인 중… (매출시재 자료 조회)');
+    try { P = await check(f); render(toast); msg(''); }
+    catch (err) { console.error(err); msg(''); alert('검사 실패: ' + (err.code || err.message)); }
+  });
+  history(toast);
+}
+
+function msg(t) { const el = $('#b26msg'); if (el) el.textContent = t; }
+
+function rowsOf(wb, key) {
+  const name = wb.SheetNames.find(n => n.includes(SHEETS[key]));
+  if (!name) return null;
+  return XLSX.utils.sheet_to_json(wb.Sheets[name], { defval: '', raw: true });
+}
+const blank = v => v === '' || v === null || v === undefined;
+const num = v => (blank(v) ? null : toNum(v));
+const str = v => String(v ?? '').trim();
+
+async function check(file) {
+  const wb = XLSX.read(await file.arrayBuffer());
+  const snap = await bulkSnapshot(FROM, TO);
+  const sStore = new Map(snap.stores.map(s => [str(s.code), s]));
+  const hubIds = new Set(state.stores.map(s => s.id));
+  const R = { snap, errors: [], warns: [], init: [], sales: [], bank: [], open: null, pos: [] };
+  const err = (sh, i, t) => R.errors.push(`[${sh}] ${i}행: ${t}`);
+
+  // ① 초기미수금
+  const ri = rowsOf(wb, 'init');
+  if (!ri) R.warns.push('① 초기미수금 시트가 없어 초기미수금은 바꾸지 않습니다');
+  else {
+    const seen = new Set();
+    ri.forEach((r, k) => {
+      const i = k + 2, code = str(r['매장코드']); if (!code || code === EXAMPLE) return;
+      const v = num(r['미수잔액_2025-12-31']);
+      if (seen.has(code)) return err('초기미수금', i, `매장코드 ${code} 중복`); seen.add(code);
+      const st = sStore.get(code);
+      if (!st) { if (v === null) { R.skipInit = (R.skipInit || 0) + 1; return; } return err('초기미수금', i, `매출시재에 없는 매장코드 ${code}`); }
+      if (v === null && !blank(r['미수잔액_2025-12-31'])) return err('초기미수금', i, '금액이 숫자가 아님');
+      R.init.push({ code, name: st.name, doc: st._doc, before: st.initBalance || 0, after: v ?? 0, blank: v === null });
+    });
+    const blanks = R.init.filter(x => x.blank).length;
+    if (R.skipInit) R.warns.push(`① 매출시재에 없고 금액도 빈 매장 ${R.skipInit}곳은 건너뜁니다`);
+    if (blanks) R.warns.push(`① 금액이 빈 매장 ${blanks}곳은 0원으로 저장됩니다`);
+    const missing = snap.stores.filter(s => !seen.has(str(s.code)) && (s.initBalance || 0) !== 0);
+    if (missing.length) R.warns.push(`① 시트에 없는 매장 ${missing.length}곳은 지금 초기미수금(5/31 기준)이 그대로 남습니다: ${missing.slice(0, 10).map(s => `${s.name}(${s.code})`).join(', ')}${missing.length > 10 ? ' 외' : ''}`);
+  }
+
+  // ② 매출(공급)
+  const rs = rowsOf(wb, 'sales') || [];
+  rs.forEach((r, k) => {
+    const i = k + 2, code = str(r['매장코드']);
+    if (!code && blank(r['날짜']) && blank(r['출고합계금액'])) return;
+    if (code === EXAMPLE) return;
+    const date = toYMD(r['날짜']);
+    if (!date) return err('매출', i, '날짜 형식 오류');
+    if (date < FROM || date > TO) return err('매출', i, `${date}는 업로드 기간(${FROM}~${TO}) 밖`);
+    const st = sStore.get(code); if (!st) return err('매출', i, `매출시재에 없는 매장코드 ${code || '(빈칸)'}`);
+    const price = num(r['출고공급가액']) ?? 0, vat = num(r['출고부가세']) ?? 0;
+    let total = num(r['출고합계금액']); if (total === null) total = price + vat;
+    if (!total && !price) return err('매출', i, '금액이 없음');
+    const tax = str(r['과세구분']) || (vat > 0 ? '과세' : '면세');
+    R.sales.push({ date, storeCode: code, storeName: st.name || str(r['매장명']), productCode: str(r['상품코드']), productName: str(r['상품명']), unit: str(r['단위']),
+      inQty: num(r['입수']) ?? 0, outCount: num(r['출고횟수']) ?? 0, supply: num(r['단가']) ?? 0, outQty: num(r['출고수량']) ?? 0,
+      outPrice: price, outVat: vat, outTotal: total, taxType: tax, note: str(r['비고']) });
+  });
+  dupWarn(R, R.sales, x => [x.date, x.storeCode, x.productCode, x.productName, x.outQty, x.outTotal].join('|'), '② 매출');
+  if (snap.salesInRange.length) R.warns.push(`② 매출시재에 이미 ${FROM}~${TO} 매출 ${snap.salesInRange.length}건이 있습니다. 같은 자료라면 이중으로 들어갑니다`);
+
+  // ③ 통장거래
+  const rb = rowsOf(wb, 'bank') || [];
+  rb.forEach((r, k) => {
+    const i = k + 2, code = str(r['가맹점코드']);
+    if (blank(r['일자']) && blank(r['입금']) && blank(r['출금'])) return;
+    if (code === EXAMPLE) return;
+    const date = toYMD(r['일자']);
+    if (!date) return err('통장거래', i, '일자 형식 오류');
+    if (date < FROM || date > TO) return err('통장거래', i, `${date}는 업로드 기간 밖`);
+    const inAmt = num(r['입금']) ?? 0, outAmt = num(r['출금']) ?? 0;
+    if (!inAmt && !outAmt) return err('통장거래', i, '입금·출금이 모두 비어 있음');
+    if (inAmt && outAmt) return err('통장거래', i, '입금과 출금은 한 줄에 하나만');
+    const type = str(r['비고유형']) || (inAmt ? '기타 입금' : '출금');
+    let st = null;
+    if (code) { st = sStore.get(code); if (!st) return err('통장거래', i, `매출시재에 없는 가맹점코드 ${code}`); }
+    if (type === '가맹점 입금' && !code) return err('통장거래', i, '가맹점 입금은 가맹점코드 필수');
+    R.bank.push({ date, storeCode: code, storeName: st?.name || str(r['가맹점명']), noteType: type, inAmt, outAmt, detail: str(r['상세내역']), note: str(r['비고']) });
+  });
+  dupWarn(R, R.bank, x => [x.date, x.storeCode, x.inAmt, x.outAmt, x.detail].join('|'), '③ 통장거래');
+  if (snap.depsInRange.length) R.warns.push(`③ 매출시재에 이미 ${FROM}~${TO} 통장 거래 ${snap.depsInRange.length}건이 있습니다. 같은 자료라면 이중으로 들어갑니다`);
+
+  // ④ 통장 기초잔액
+  const ro = rowsOf(wb, 'open') || [];
+  const o = ro.find(r => str(r['계좌코드']) === ACC.code);
+  const acc = snap.accounts.find(a => str(a.code) === ACC.code);
+  if (o && !blank(o['잔액_2025-12-31'])) {
+    const v = num(o['잔액_2025-12-31']);
+    if (v === null) R.errors.push('[통장기초잔액] 잔액이 숫자가 아님');
+    else if (!acc) R.errors.push(`[통장기초잔액] 매출시재에 계좌 ${ACC.code}가 없음`);
+    else R.open = { doc: acc._doc, code: ACC.code, before: acc.curAmt || 0, after: v };
+  } else if (R.bank.length) R.warns.push('④ 통장 기초잔액이 비어 있어 바꾸지 않습니다. 1~5월 거래를 넣으면 통장 잔액이 틀어질 수 있습니다');
+
+  // ⑤ POS 월매출
+  const rp = rowsOf(wb, 'pos') || [];
+  rp.forEach((r, k) => {
+    const i = k + 2, id = str(r['점포ID']); let m = str(r['연월']);
+    if (r['연월'] instanceof Date) m = toYMD(r['연월']).slice(0, 7);
+    m = m.replace('.', '-').replace(/^(\d{4})-(\d)$/, '$1-0$2');
+    const vals = [['POS공급가액', 'posSupply'], ['POS부가세', 'posVat'], ['POS실매출액', 'posActual']].map(([c, f]) => [f, num(r[c]), r[c]]);
+    if (vals.every(([, , raw]) => blank(raw))) return;
+    if (!hubIds.has(id)) return err('POS월매출', i, `통합관리에 없는 점포ID ${id}`);
+    if (!POS_MONTHS.includes(m)) return err('POS월매출', i, `연월 ${m} 오류 (2026-01~2026-11)`);
+    const d = { id: `${id}_${m}`, storeId: id, month: m };
+    for (const [f, v, raw] of vals) { if (blank(raw)) continue; if (v === null) return err('POS월매출', i, '금액이 숫자가 아님'); d[f] = v; }
+    R.pos.push(d);
+  });
+  const posOld = R.pos.filter(d => state.posMonthly.some(x => x.id === d.id)).length;
+  if (posOld) R.warns.push(`⑤ 이미 값이 있는 점포·월 ${posOld}건은 엑셀 값으로 바뀝니다`);
+  return R;
+}
+
+function dupWarn(R, list, keyFn, label) {
+  const c = new Map(); list.forEach(x => { const k = keyFn(x); c.set(k, (c.get(k) || 0) + 1); });
+  const d = [...c.values()].filter(n => n > 1).length;
+  if (d) R.warns.push(`${label}: 날짜·매장·금액이 똑같은 줄이 ${d}종 있습니다 (실제 같은 거래가 여러 번이면 그대로 두세요)`);
+}
+
+const sum = (a, k) => a.reduce((s, x) => s + (Number(x[k]) || 0), 0);
+
+function render(toast) {
+  const R = P, ok = !R.errors.length;
+  const bankStore = R.bank.filter(x => x.noteType === '가맹점 입금');
+  $('#b26out').innerHTML = `
+  <div class="tbl-wrap"><table><thead><tr><th>시트</th><th class="num">건수</th><th class="num">합계</th><th>저장 위치</th></tr></thead><tbody>
+  <tr><td>① 초기미수금 (2025-12-31)</td><td class="num">${R.init.length}</td><td class="num">${fmt(sum(R.init, 'after'))} <span class="muted">(지금 ${fmt(sum(R.init, 'before'))})</span></td><td>매출시재 매장 초기미수금</td></tr>
+  <tr><td>② 매출(공급) 1~5월</td><td class="num">${R.sales.length}</td><td class="num">${fmt(sum(R.sales, 'outTotal'))}</td><td>매출시재 매출내역</td></tr>
+  <tr><td>③ 통장거래 1~5월</td><td class="num">${R.bank.length}</td><td class="num">입금 ${fmt(sum(R.bank, 'inAmt'))} · 출금 ${fmt(sum(R.bank, 'outAmt'))}<br><span class="muted">가맹점 입금 ${bankStore.length}건 ${fmt(sum(bankStore, 'inAmt'))}</span></td><td>매출시재 예금내역 (${ACC.bank} ${ACC.accNo})</td></tr>
+  <tr><td>④ 통장 기초잔액</td><td class="num">${R.open ? 1 : 0}</td><td class="num">${R.open ? `${fmt(R.open.after)} <span class="muted">(지금 ${fmt(R.open.before)})</span>` : '-'}</td><td>매출시재 계좌 기초잔액</td></tr>
+  <tr><td>⑤ POS 월매출</td><td class="num">${R.pos.length}</td><td class="num">공급가 ${fmt(sum(R.pos, 'posSupply'))}</td><td>통합관리 월 매출</td></tr>
+  </tbody></table></div>
+  ${R.errors.length ? `<div class="note" style="border-color:var(--err)"><b style="color:var(--err)">오류 ${R.errors.length}건 — 고친 뒤 다시 올려주세요 (저장 불가)</b><br>${R.errors.slice(0, 40).map(esc).join('<br>')}${R.errors.length > 40 ? '<br>…' : ''}</div>` : ''}
+  ${R.warns.length ? `<div class="note"><b>확인 사항</b><br>${R.warns.map(esc).join('<br>')}</div>` : ''}
+  ${ok ? `<p><button class="btn primary" id="b26go">검사 통과 · 저장하기</button> <button class="btn ghost" id="b26x">취소</button></p>` : ''}`;
+  if (!ok) return;
+  $('#b26x').onclick = () => { P = null; $('#b26out').innerHTML = ''; };
+  $('#b26go').onclick = async () => {
+    const prev = await getSetting('init2026');
+    if (prev && prev.status === '업로드됨' && !confirm('이미 업로드한 묶음이 있습니다. 같은 자료를 다시 올리면 이중으로 들어갑니다.\n그래도 진행할까요? (보통은 먼저 "되돌리기" 후 다시 올립니다)')) return;
+    if (!confirm('매출시재 원장과 통합관리에 저장합니다. 진행할까요?')) return;
+    $('#b26go').disabled = true;
+    try { await save(R, toast); } catch (err) { console.error(err); alert('저장 중 오류: ' + (err.code || err.message) + '\n일부만 저장됐을 수 있습니다. 아래 "되돌리기"로 원래대로 돌린 뒤 다시 올려주세요.'); history(toast); }
+  };
+}
+
+async function save(R, toast) {
+  const batchId = 'init2026-' + Date.now();
+  const at = new Date().toISOString();
+  // 1) 백업 먼저 기록 (되돌리기용) + 파일로도 내려받기
+  const backup = {
+    stores: R.init.map(x => ({ doc: x.doc, code: x.code, initBalance: x.before })),
+    accounts: R.open ? [{ doc: R.open.doc, code: R.open.code, curAmt: R.open.before }] : [],
+    pos: R.pos.map(d => { const o = state.posMonthly.find(x => x.id === d.id); return o ? { id: d.id, posSupply: o.posSupply ?? null, posVat: o.posVat ?? null, posActual: o.posActual ?? null } : { id: d.id, isNew: true }; })
+  };
+  const counts = { init: R.init.length, sales: R.sales.length, bank: R.bank.length, open: R.open ? 1 : 0, pos: R.pos.length };
+  await commit([{ col: 'settings', id: 'init2026', data: { batchId, at, status: '저장 중', counts, backup: JSON.stringify(backup) } }], '2026 기초자료 업로드 시작');
+  const blob = new Blob([JSON.stringify({ batchId, at, backup }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `업로드전백업_${batchId}.json`; a.click();
+
+  // 2) 매출시재 원장
+  const items = [];
+  let sid = R.snap.maxSales, did = R.snap.maxDep;
+  for (const x of R.sales) { sid++; items.push(['sales', sid, { id: sid, ...x, importBatch: batchId }, false]); }
+  for (const x of R.bank) {
+    did++;
+    items.push(['deposit', did, { id: did, date: x.date, code: ACC.code, bank: ACC.bank, accNo: ACC.accNo, storeCode: x.storeCode, storeName: x.storeName, noteType: x.noteType,
+      prevBal: 0, inAmt: x.inAmt, outAmt: x.outAmt, finalBal: 0, detail: x.detail, note: x.note, modDate: '', importBatch: batchId }, false]);
+  }
+  for (const x of R.init) items.push(['stores', x.doc, { initBalance: x.after }, true]);
+  if (R.open) items.push(['accounts', R.open.doc, { curAmt: R.open.after }, true]);
+  await bulkWrite(items, msg);
+
+  // 3) 통합관리 POS
+  if (R.pos.length) await bulkUpsert('posMonthly', R.pos, '2026 기초자료 업로드 (POS 월매출)', (n, t) => msg(`POS 저장 ${n}/${t}`));
+  await commit([{ col: 'settings', id: 'init2026', data: { status: '업로드됨', doneAt: new Date().toISOString() } }], '2026 기초자료 업로드 완료');
+  msg(''); P = null; $('#b26out').innerHTML = '';
+  toast('업로드 완료'); history(toast);
+  alert(`업로드 완료\n매출 ${counts.sales}건 · 통장 ${counts.bank}건 · 초기미수금 ${counts.init}곳 · POS ${counts.pos}건\n\n다음 할 일:\n1. 매출시재 → 미수금관리에서 조회 시작일을 2026-01-01로 놓고 확인\n2. 통합관리 → 월 매출 → "매출시재 불러오기"로 1~5월 공급매출 반영`);
+}
+
+async function history(toast) {
+  const el = $('#b26hist'); if (!el) return;
+  const h = await getSetting('init2026');
+  if (!h) { el.innerHTML = ''; return; }
+  const c = h.counts || {};
+  el.innerHTML = `<p class="hint">최근 업로드: <b>${esc(h.batchId)}</b> · ${esc((h.at || '').slice(0, 16).replace('T', ' '))} · 상태 <b>${esc(h.status)}</b> ·
+    매출 ${c.sales || 0} / 통장 ${c.bank || 0} / 초기미수금 ${c.init || 0} / POS ${c.pos || 0}
+    ${h.status !== '되돌림' ? ` <button class="btn small danger" id="b26rb">되돌리기</button>` : ''}</p>`;
+  if ($('#b26rb')) $('#b26rb').onclick = async () => {
+    if (!confirm('이 묶음으로 올린 매출·통장 거래를 삭제 표시하고, 초기미수금·통장 기초잔액·POS 월매출을 업로드 전 값으로 되돌립니다. 진행할까요?')) return;
+    try {
+      const bk = JSON.parse(h.backup || '{}');
+      const n = await bulkRollback(h.batchId, bk, msg);
+      const restore = (bk.pos || []).filter(x => !x.isNew).map(({ id, ...v }) => ({ id, ...v }));
+      const del = (bk.pos || []).filter(x => x.isNew).map(x => x.id);
+      if (restore.length) await bulkUpsert('posMonthly', restore, '2026 기초자료 되돌리기 (POS 복원)');
+      for (let i = 0; i < del.length; i += 200) await commit(del.slice(i, i + 200).map(id => ({ col: 'posMonthly', id, del: true })), '2026 기초자료 되돌리기 (POS 삭제)');
+      await commit([{ col: 'settings', id: 'init2026', data: { status: '되돌림', rolledBackAt: new Date().toISOString() } }], '2026 기초자료 되돌리기');
+      msg(''); toast(`되돌리기 완료 (매출시재 ${n}건 처리)`); history(toast);
+    } catch (err) { console.error(err); alert('되돌리기 오류: ' + (err.code || err.message)); }
+  };
+}
