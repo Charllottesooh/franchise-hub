@@ -2,7 +2,7 @@
 // 매출시재 원장(sales/deposit/stores/accounts)과 통합관리 posMonthly에 저장. 업로드 묶음ID로 되돌리기 가능
 import { state, commit, bulkUpsert, getSetting } from './db.js';
 import { toYMD, toNum, fmt, esc } from './util.js';
-import { bulkSnapshot, bulkWrite, bulkRollback } from './sijae.js';
+import { bulkSnapshot, bulkWrite, bulkRollback, importedDocs } from './sijae.js';
 
 const FROM = '2026-01-01', TO = '2026-05-31';
 const POS_MONTHS = Array.from({ length: 11 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`);
@@ -221,6 +221,12 @@ function render(toast) {
   $('#b26x').onclick = () => { P = null; $('#b26out').innerHTML = ''; };
   $('#b26go').onclick = async () => {
     const prev = await getSetting('init2026');
+    if (prev && prev.status === '저장 중') {
+      if (!confirm(`이전 업로드(${prev.batchId})가 중간에 멈춘 상태입니다.\n\n[확인] 이어서 저장: 이미 들어간 자료는 건너뛰고 빠진 자료만 저장합니다 (같은 파일이어야 함)\n[취소] 중단`)) return;
+      $('#b26go').disabled = true;
+      try { await save(R, toast, prev); } catch (err) { console.error(err); alert('저장 중 오류: ' + (err.code || err.message) + '\n다시 파일을 올려 "이어서 저장"을 하면 빠진 부분만 저장됩니다.'); history(toast); }
+      return;
+    }
     if (prev && prev.status === '업로드됨' && !confirm('이미 업로드한 묶음이 있습니다. 같은 자료를 다시 올리면 이중으로 들어갑니다.\n그래도 진행할까요? (보통은 먼저 "되돌리기" 후 다시 올립니다)')) return;
     if (!confirm('매출시재 원장과 통합관리에 저장합니다. 진행할까요?')) return;
     $('#b26go').disabled = true;
@@ -228,9 +234,15 @@ function render(toast) {
   };
 }
 
-async function save(R, toast) {
-  const batchId = 'init2026-' + Date.now();
-  const at = new Date().toISOString();
+const guard = e => { e.preventDefault(); e.returnValue = ''; };
+async function save(R, toast, resume = null) {
+  window.addEventListener('beforeunload', guard);
+  msg('저장 중… 끝날 때까지 이 창을 닫거나 다른 화면으로 이동하지 마세요');
+  try { await saveInner(R, toast, resume); } finally { window.removeEventListener('beforeunload', guard); }
+}
+async function saveInner(R, toast, resume) {
+  const batchId = resume ? resume.batchId : 'init2026-' + Date.now();
+  const at = resume ? resume.at : new Date().toISOString();
   // 1) 백업 먼저 기록 (되돌리기용) + 파일로도 내려받기
   const backup = {
     stores: R.init.map(x => ({ doc: x.doc, code: x.code, initBalance: x.before })),
@@ -238,13 +250,29 @@ async function save(R, toast) {
     pos: R.pos.map(d => { const o = state.posMonthly.find(x => x.id === d.id); return o ? { id: d.id, posSupply: o.posSupply ?? null, posVat: o.posVat ?? null, posActual: o.posActual ?? null } : { id: d.id, isNew: true }; })
   };
   const counts = { init: R.init.length, sales: R.sales.length, bank: R.bank.length, open: R.open ? 1 : 0, pos: R.pos.length };
+  let done = { sales: new Map(), deposit: new Map() }, sid = R.snap.maxSales, did = R.snap.maxDep;
+  if (resume) {
+    // 이미 저장된 문서로 시작 번호를 되찾고, 같은 파일인지 첫 행으로 확인
+    done = await importedDocs(batchId);
+    const chk = (m, list, f, maxNow, label) => {
+      if (!m.size) return null;
+      const ks = [...m.keys()], base = Math.min(...ks) - 1, top = Math.max(...ks);
+      const same = i => list[i] && m.get(base + 1 + i) && f(m.get(base + 1 + i), list[i]);
+      if (!same(0) || !same(top - base - 1)) throw new Error('이전에 올린 파일과 내용이 달라 이어서 저장할 수 없습니다. 되돌리기 후 다시 올려주세요');
+      if (maxNow > top) throw new Error(`그 사이 매출시재에 새 ${label}이 입력되어 번호가 겹칠 수 있습니다. 되돌리기 후 다시 올려주세요`);
+      return base;
+    };
+    const bs = chk(done.sales, R.sales, (a, b) => a.date === b.date && a.storeCode === b.storeCode && a.outTotal === b.outTotal, R.snap.maxSales, '매출');
+    const bd = chk(done.deposit, R.bank, (a, b) => a.date === b.date && a.storeCode === b.storeCode && a.inAmt === b.inAmt, R.snap.maxDep, '입금');
+    if (bs !== null) sid = bs; if (bd !== null) did = bd;
+  } else {
   await commit([{ col: 'settings', id: 'init2026', data: { batchId, at, status: '저장 중', counts, backup: JSON.stringify(backup) } }], '2026 기초자료 업로드 시작');
   const blob = new Blob([JSON.stringify({ batchId, at, backup }, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `업로드전백업_${batchId}.json`; a.click();
+  }
 
   // 2) 매출시재 원장
   const items = [];
-  let sid = R.snap.maxSales, did = R.snap.maxDep;
   for (const x of R.sales) { sid++; items.push(['sales', sid, { id: sid, ...x, importBatch: batchId }, false]); }
   for (const x of R.bank) {
     did++;
@@ -262,7 +290,8 @@ async function save(R, toast) {
   }
   for (const x of R.init) items.push(['stores', x.doc, { initBalance: x.after }, true]);
   if (R.open) items.push(['accounts', R.open.doc, { curAmt: R.open.after }, true]);
-  await bulkWrite(items, msg);
+  const todo = items.filter(([col, id]) => !(col === 'sales' && done.sales.has(Number(id))) && !(col === 'deposit' && done.deposit.has(Number(id))));
+  await bulkWrite(todo, t => msg(t + ' … 창을 닫지 마세요'));
 
   // 3) 통합관리 POS
   if (R.pos.length) await bulkUpsert('posMonthly', R.pos, '2026 기초자료 업로드 (POS 월매출)', (n, t) => msg(`POS 저장 ${n}/${t}`));

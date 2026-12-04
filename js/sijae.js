@@ -124,6 +124,16 @@ async function writeChunks(items, onProgress, label) {
 // items: [col, docId, data, merge]
 export async function bulkWrite(items, onProgress, label = '매출시재 저장') { await writeChunks(items, onProgress, label); }
 
+// 이어서 저장용: 이 묶음으로 이미 저장된 문서 (id → 핵심값)
+export async function importedDocs(batchId) {
+  const db = await conn(); const out = {};
+  for (const col of ['sales', 'deposit']) {
+    const snap = await getDocs(query(collection(db, col), where('importBatch', '==', batchId)));
+    out[col] = new Map(snap.docs.map(d => d.data()).filter(x => !x._deleted).map(x => [Number(x.id), x]));
+  }
+  return out;
+}
+
 export async function bulkRollback(batchId, backup, onProgress) {
   const db = await conn();
   const items = [];
