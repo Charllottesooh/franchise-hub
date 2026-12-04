@@ -169,3 +169,13 @@ tr.click:hover td{background:#FFF8F9}
   .kpis{grid-template-columns:repeat(6,1fr)}
   .tab-pane{display:block!important}
 }
+
+/* 월 매출 입력 표 */
+.mgrid td.cell{padding:2px 4px}
+.mcell{border:1px solid transparent;background:transparent;text-align:right;padding:6px 8px;min-width:104px;font-variant-numeric:tabular-nums;border-radius:6px}
+.mcell:hover{border-color:var(--bd)}
+.mcell:focus{background:#fff;border-color:var(--pri)}
+.mcell.saved{background:var(--ok-l);transition:background .3s}
+.mgrid td:nth-child(2),.mgrid th:nth-child(2){position:sticky;left:0;background:#fff;z-index:1}
+.mgrid th:nth-child(2){z-index:3;background:#FAFAFB}
+.mgrid tr.total td{position:sticky;top:37px;z-index:1}

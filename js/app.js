@@ -1,6 +1,7 @@
-import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, recentAudit } from './db.js';
+import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, bulkUpsert, recentAudit } from './db.js';
 import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
+import { renderSales, refreshSales } from './sales.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -71,12 +72,16 @@ function render(fromData = false) {
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list')));
   // 데이터 갱신으로 재렌더링될 때 입력 중인 필터 포커스 유지
   const key = h;
+  if (fromData && key === routeKey && (page === 'import' || page === 'audit')) return;
+  if (fromData && key === routeKey && page === 'sales' && ((view.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'list') { renderListBody(); return; }
+  if (fromData && key === routeKey && page === 'sales') { refreshSales(); return; }
   routeKey = key;
   if (page === 'store') renderStore(decodeURIComponent(arg));
   else if (page === 'import') renderImport();
   else if (page === 'audit') renderAudit();
   else if (page === 'disclosure') renderDisclosure(view);
+  else if (page === 'sales') renderSales(view, toast);
   else renderList();
 }
 
@@ -344,7 +349,26 @@ function renderImport() {
     <p class="hint">"가맹점마스터_초기데이터.xlsx" 형식(시트: 점포 / 운영차수 / 변경이력 / 휴점이력)을 올립니다.<br>
     <b>이미 등록된 점포ID·차수ID는 건너뜁니다</b> (기존 데이터를 덮어쓰지 않음). 변경이력·휴점이력은 점포가 처음 등록될 때만 함께 올라갑니다.</p>
     <input type="file" id="file" accept=".xlsx,.xls" style="max-width:420px">
-    <div id="preview" style="margin-top:14px"></div></div>`;
+    <div id="preview" style="margin-top:14px"></div></div>
+    <div class="card"><h2>연간 매출 자료 (정보공개서 산정자료)</h2>
+    <p class="hint">시트 "연간매출" (점포ID, 연도, 산정구분, 매출근거, 본부공급가액, POS매출1, POS매출2, 반영개월, 연간매출액, 출처). 같은 점포·연도가 있으면 새 값으로 바뀝니다.</p>
+    <input type="file" id="afile" accept=".xlsx,.xls" style="max-width:420px"><p id="aprog" class="hint"></p></div>`;
+  $('#afile').addEventListener('change', async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const wb = XLSX.read(await file.arrayBuffer());
+    const ws = wb.Sheets['연간매출'] || wb.Sheets[wb.SheetNames[0]];
+    const ids = new Set(state.stores.map(s => s.id));
+    const rows = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true }).filter(r => r['점포ID'] && r['연도']);
+    const bad = rows.filter(r => !ids.has(String(r['점포ID']).trim())).map(r => r['점포ID']);
+    const out = rows.filter(r => ids.has(String(r['점포ID']).trim())).map(r => ({
+      id: `${String(r['점포ID']).trim()}_${r['연도']}`, storeId: String(r['점포ID']).trim(), storeName: r['점포명'] || '', year: Number(r['연도']),
+      category: r['산정구분'] || '', basis: r['매출근거'] || '', supply: toNum(r['본부공급가액']), pos1: toNum(r['POS매출1']), pos2: toNum(r['POS매출2']),
+      months: toNum(r['반영개월']), annualSales: toNum(r['연간매출액']), source: r['출처'] || ''
+    }));
+    if (!confirm(`${out.length}건을 저장합니다.${bad.length ? `\n점포ID를 찾지 못한 행 ${bad.length}건: ${bad.slice(0, 10).join(', ')}` : ''}`)) return;
+    try { await bulkUpsert('annualSales', out, '연간 매출 자료 업로드', (a, b) => $('#aprog').textContent = `저장 중 ${a}/${b}`); $('#aprog').textContent = `완료 — ${out.length}건 저장`; toast('연간 자료 저장 완료'); }
+    catch (err) { $('#aprog').textContent = '오류: ' + err.message; }
+  });
   $('#file').addEventListener('change', async e => {
     const file = e.target.files[0]; if (!file) return;
     const wb = XLSX.read(await file.arrayBuffer(), { cellDates: false });

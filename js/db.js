@@ -22,8 +22,8 @@ setPersistence(auth, browserLocalPersistence);
 // Firestore 내장 오프라인 캐시(IndexedDB). 네트워크가 끊겨도 입력 가능, 복구 시 자동 동기화
 export const fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
-export const COLS = ['stores', 'tenures', 'events', 'suspensions'];
-export const state = { stores: [], tenures: [], events: [], suspensions: [], ready: {}, pending: false };
+export const COLS = ['stores', 'tenures', 'events', 'suspensions', 'posMonthly', 'supplyMonthly', 'annualSales'];
+export const state = { stores: [], tenures: [], events: [], suspensions: [], posMonthly: [], supplyMonthly: [], annualSales: [], ready: {}, pending: false };
 
 export function login(email, pw) { return signInWithEmailAndPassword(auth, email, pw); }
 export function logout() { return signOut(auth); }
@@ -96,4 +96,17 @@ export async function bulkCreate(col, rows, onProgress) {
 export async function recentAudit(n = 100) {
   const s = await getDocs(query(collection(fs, 'auditLog'), orderBy('at', 'desc'), limit(n)));
   return s.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// 덮어쓰기 허용 대량 저장(월 매출 등 값 갱신용): 문서 단위 merge, 400건씩 나눠 저장, 묶음마다 변경 기록 1건
+export async function bulkUpsert(col, rows, reason, onProgress) {
+  for (let i = 0; i < rows.length; i += 400) {
+    const part = rows.slice(i, i + 400);
+    const batch = writeBatch(fs);
+    for (const r of part) batch.set(doc(fs, col, r.id), { ...clean(r), updatedAt: serverTimestamp() }, { merge: true });
+    batch.set(doc(collection(fs, 'auditLog')), { at: serverTimestamp(), uid: auth.currentUser?.uid || '', col, action: 'bulk-upsert', reason, count: part.length, docId: part.map(r => r.id).slice(0, 50).join(',') });
+    await batch.commit();
+    onProgress && onProgress(Math.min(i + 400, rows.length), rows.length);
+  }
+  return rows.length;
 }
