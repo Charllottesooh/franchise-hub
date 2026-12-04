@@ -127,12 +127,12 @@ async function check(file) {
     else if (!acc) R.errors.push(`[통장기초잔액] 매출시재에 계좌 ${ACC.code}가 없음`);
     else R.open = { doc: acc._doc, code: ACC.code, before: acc.curAmt || 0, after: v };
   } else if (R.bank.length) {
-    // 기초잔액이 5/31 기준이므로, 1~5월 거래 순액만큼 빼서 6월 이후 잔액을 그대로 유지
+    // 계좌 잔액(현재잔액 칸)은 2026-05-31 기준 그대로 두고, 5/31에 '기초잔액 맞춤' 1건으로 1~5월 순입금을 상계 → 6/1 이후 잔액 유지
     if (!acc) R.errors.push(`[통장기초잔액] 매출시재에 계좌 ${ACC.code}가 없음`);
     else {
       const net = sum(R.bank, 'inAmt') - sum(R.bank, 'outAmt');
-      R.open = { doc: acc._doc, code: ACC.code, before: acc.curAmt || 0, after: (acc.curAmt || 0) - net, auto: true };
-      R.warns.push(`④ 통장 기초잔액 자동 보정: 지금 ${fmt(acc.curAmt || 0)} − 1~5월 순입금 ${fmt(net)} = ${fmt(R.open.after)} (6월 이후 통장 잔액은 지금과 같게 유지)`);
+      R.adjust = { doc: acc._doc, alias: acc.alias || '', base: acc.curAmt || 0, net };
+      R.warns.push(`④ ${ACC.code} 잔액 ${fmt(acc.curAmt || 0)}원은 2026-05-31 기준 그대로 둡니다. 2026-05-31에 "기초잔액 맞춤" ${net >= 0 ? '출금' : '입금'} ${fmt(Math.abs(net))}원 1건을 넣어 1~5월 업로드분을 상계합니다 (6/1 이후 잔액 변동 없음, 미수금 영향 없음)`);
     }
   }
 
@@ -200,7 +200,7 @@ function render(toast) {
   <tr><td>① 초기미수금 (2025-12-31)</td><td class="num">${R.init.length}</td><td class="num">${fmt(sum(R.init, 'after'))} <span class="muted">(지금 ${fmt(sum(R.init, 'before'))})</span></td><td>매출시재 매장 초기미수금</td></tr>
   <tr><td>② 매출(공급) 1~5월</td><td class="num">${R.sales.length}</td><td class="num">${fmt(sum(R.sales, 'outTotal'))}</td><td>매출시재 매출내역</td></tr>
   <tr><td>③ 통장거래 1~5월</td><td class="num">${R.bank.length}</td><td class="num">입금 ${fmt(sum(R.bank, 'inAmt'))} · 출금 ${fmt(sum(R.bank, 'outAmt'))}<br><span class="muted">가맹점 입금 ${bankStore.length}건 ${fmt(sum(bankStore, 'inAmt'))}</span></td><td>매출시재 예금내역 (${ACC.bank} ${ACC.accNo})</td></tr>
-  <tr><td>④ 통장 기초잔액</td><td class="num">${R.open ? 1 : 0}</td><td class="num">${R.open ? `${fmt(R.open.after)} <span class="muted">(지금 ${fmt(R.open.before)})</span>` : '-'}</td><td>매출시재 계좌 기초잔액</td></tr>
+  <tr><td>④ 통장 기초잔액</td><td class="num">${R.open || R.adjust ? 1 : 0}</td><td class="num">${R.open ? `${fmt(R.open.after)} <span class="muted">(지금 ${fmt(R.open.before)})</span>` : R.adjust ? `잔액 ${fmt(R.adjust.base)} 유지 (5/31 기준)<br><span class="muted">5/31 기초잔액 맞춤 ${fmt(-R.adjust.net)}</span>` : '-'}</td><td>${R.adjust ? '매출시재 예금내역 1건 + 계좌별명 표시' : '매출시재 계좌 기초잔액'}</td></tr>
   <tr><td>⑤ POS 월매출</td><td class="num">${R.pos.length}</td><td class="num">공급가 ${fmt(sum(R.pos, 'posSupply'))}</td><td>통합관리 월 매출</td></tr>
   </tbody></table></div>
   ${reconHtml(R)}
@@ -224,7 +224,7 @@ async function save(R, toast) {
   // 1) 백업 먼저 기록 (되돌리기용) + 파일로도 내려받기
   const backup = {
     stores: R.init.map(x => ({ doc: x.doc, code: x.code, initBalance: x.before })),
-    accounts: R.open ? [{ doc: R.open.doc, code: R.open.code, curAmt: R.open.before }] : [],
+    accounts: R.open ? [{ doc: R.open.doc, code: R.open.code, curAmt: R.open.before }] : R.adjust ? [{ doc: R.adjust.doc, code: ACC.code, curAmt: R.adjust.base, alias: R.adjust.alias }] : [],
     pos: R.pos.map(d => { const o = state.posMonthly.find(x => x.id === d.id); return o ? { id: d.id, posSupply: o.posSupply ?? null, posVat: o.posVat ?? null, posActual: o.posActual ?? null } : { id: d.id, isNew: true }; })
   };
   const counts = { init: R.init.length, sales: R.sales.length, bank: R.bank.length, open: R.open ? 1 : 0, pos: R.pos.length };
@@ -240,6 +240,15 @@ async function save(R, toast) {
     did++;
     items.push(['deposit', did, { id: did, date: x.date, code: ACC.code, bank: ACC.bank, accNo: ACC.accNo, storeCode: x.storeCode, storeName: x.storeName, noteType: x.noteType,
       prevBal: 0, inAmt: x.inAmt, outAmt: x.outAmt, finalBal: 0, detail: x.detail, note: x.note, modDate: '', importBatch: batchId }, false]);
+  }
+  if (R.adjust && R.adjust.net) {
+    did++; const n = R.adjust.net;
+    items.push(['deposit', did, { id: did, date: TO, code: ACC.code, bank: ACC.bank, accNo: ACC.accNo, storeCode: '', storeName: '', noteType: '기초잔액 맞춤',
+      prevBal: 0, inAmt: n < 0 ? -n : 0, outAmt: n > 0 ? n : 0, finalBal: 0,
+      detail: `[자동] 2026-01~05 업로드분 순입금 ${fmt(n)}원 상계. 이 줄 이후 잔액 = 2026-05-31 실제 잔액. 계좌 '현재잔액' 칸 ${fmt(R.adjust.base)}원은 2026-05-31 기준 잔액`,
+      note: '기초자료 일괄업로드 ' + batchId, modDate: '', importBatch: batchId }, false]);
+    const tag = '[잔액기준 2026-05-31]';
+    if (!R.adjust.alias.includes(tag)) items.push(['accounts', R.adjust.doc, { alias: (R.adjust.alias ? R.adjust.alias + ' ' : '') + tag }, true]);
   }
   for (const x of R.init) items.push(['stores', x.doc, { initBalance: x.after }, true]);
   if (R.open) items.push(['accounts', R.open.doc, { curAmt: R.open.after }, true]);

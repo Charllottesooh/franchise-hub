@@ -132,7 +132,7 @@ export async function bulkRollback(batchId, backup, onProgress) {
     snap.docs.forEach(d => items.push([col, d.id, { _deleted: true }, true]));
   }
   for (const s of backup.stores || []) items.push(['stores', s.doc, { initBalance: s.initBalance ?? 0 }, true]);
-  for (const a of backup.accounts || []) items.push(['accounts', a.doc, { curAmt: a.curAmt ?? 0 }, true]);
+  for (const a of backup.accounts || []) items.push(['accounts', a.doc, { curAmt: a.curAmt ?? 0, ...('alias' in a ? { alias: a.alias } : {}) }, true]);
   await writeChunks(items, onProgress, '되돌리는 중');
   return items.length;
 }
