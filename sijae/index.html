@@ -1742,8 +1742,34 @@ function previewExcel(input){
   reader.readAsBinaryString(file);
 }
 
+// 업로드 전 검사: 날짜·매장코드·금액 형식 (입금 자료를 매출에 잘못 올리는 경우 등 차단)
+function _xlDate(raw){
+  if(raw===undefined||raw===null||raw==='') return '';
+  if(typeof raw==='number'){const d=new Date(Math.round((raw-25569)*86400*1000));return d.toISOString().slice(0,10);}
+  return String(raw).trim().replace(/\./g,'-').replace(/(\d{4})-(\d{1,2})-(\d{1,2}).*/,(_,y,m,d)=>`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`);
+}
+function _checkSalesRows(rows){
+  const bad=[],unknown=new Set();
+  const isNum=v=>v===undefined||v===null||v===''||!isNaN(parseFloat(String(v).replace(/,/g,'')));
+  rows.forEach((r,i)=>{
+    const line=i+2, d=_xlDate(r[0]), code=String(r[1]||'').trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) bad.push(`${line}행: 날짜 "${r[0]??''}" 형식 오류`);
+    else if(!code) bad.push(`${line}행: 매장코드 없음`);
+    else if(![r[10],r[11],r[12]].every(isNum)) bad.push(`${line}행: 금액 칸(출고공급가액·부가세·합계)에 숫자가 아닌 값`);
+    if(code && !storeData.some(x=>x.code===code)) unknown.add(code);
+  });
+  return {bad,unknown:[...unknown]};
+}
 async function importExcel(){
   if(!uploadedRows.length){alert('파일을 먼저 선택해주세요.');return;}
+  {
+    const chk=_checkSalesRows(uploadedRows);
+    if(chk.bad.length){
+      alert(`매출 업로드를 중단했습니다. 형식이 맞지 않는 행 ${chk.bad.length}건이 있습니다.\n(입금내역 파일을 매출 화면에 올린 것은 아닌지 확인해 주세요)\n\n`+chk.bad.slice(0,15).join('\n')+(chk.bad.length>15?`\n… 외 ${chk.bad.length-15}건`:''));
+      return;
+    }
+    if(chk.unknown.length && !confirm(`매장(거래처) 목록에 없는 매장코드 ${chk.unknown.length}개가 있습니다:\n${chk.unknown.slice(0,20).join(', ')}${chk.unknown.length>20?' …':''}\n\n이 매장의 매출은 미수금 화면에 나오지 않습니다. 그래도 업로드할까요?`)) return;
+  }
   const cnt=uploadedRows.length;
   const newRows=[];
   uploadedRows.forEach(r=>{
