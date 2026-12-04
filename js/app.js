@@ -297,9 +297,9 @@ function renderStore(id) {
   </div>
   <div class="card">
     <div class="tabs">${tab('tenure', '운영차수', tens.length)}${tab('susp', '휴점이력', sus.length)}${tab('event', '변경이력', evs.length)}</div>
-    <div class="tab-pane ${storeTab === 'tenure' ? '' : 'hidden'}" data-pane="tenure"><div class="tbl-wrap"><table><thead><tr><th>차수</th><th>계약점주</th><th>사업자명의</th><th>시작일</th><th>종료일</th><th>시작사유</th><th>종료사유</th><th>비고</th><th class="no-print"></th></tr></thead>
-      <tbody>${tens.map(t => `<tr><td>${t.seq}차</td><td><b>${esc(t.owner)}</b></td><td>${esc(t.bizName)}</td><td>${esc(t.startDate)}</td><td>${esc(t.endDate) || '<span class="badge b-영업">운영 중</span>'}</td><td>${esc(t.startReason)}</td><td>${esc(t.endReason)}</td><td>${esc(t.note)}</td>
-        <td class="no-print"><button class="btn small" data-edit-t="${esc(t.id)}">수정</button></td></tr>`).join('') || '<tr><td colspan="9" class="empty">기록 없음</td></tr>'}</tbody></table></div></div>
+    <div class="tab-pane ${storeTab === 'tenure' ? '' : 'hidden'}" data-pane="tenure"><div class="tbl-wrap"><table><thead><tr><th>차수</th><th>계약점주</th><th>사업자명의</th><th>시작일</th><th>종료일</th><th>시작사유</th><th>종료사유</th><th class="num">가맹비</th><th class="num">보증금</th><th>보증금 처리</th><th>비고</th><th class="no-print"></th></tr></thead>
+      <tbody>${tens.map(t => `<tr><td>${t.seq}차</td><td><b>${esc(t.owner)}</b></td><td>${esc(t.bizName)}</td><td>${esc(t.startDate)}</td><td>${esc(t.endDate) || '<span class="badge b-영업">운영 중</span>'}</td><td>${esc(t.startReason)}</td><td>${esc(t.endReason)}</td><td class="num">${fmt(t.fee)}</td><td class="num">${t.deposit != null && t.deposit !== '' ? fmt(t.deposit) : '<span class="bad-t">미입력</span>'}</td><td>${esc(t.depositHandling)}</td><td style="white-space:normal;min-width:160px">${esc(t.note)}</td>
+        <td class="no-print"><button class="btn small" data-edit-t="${esc(t.id)}">수정</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">기록 없음</td></tr>'}</tbody></table></div><p class="hint" style="margin-top:8px">가맹비·보증금·보증금 처리는 각 차수의 "수정"에서 입력합니다.</p></div>
     <div class="tab-pane ${storeTab === 'susp' ? '' : 'hidden'}" data-pane="susp">${sus.length ? `<div class="tbl-wrap"><table><thead><tr><th>휴점시작</th><th>재개점일</th><th>사유</th><th>처리방식</th><th class="no-print"></th></tr></thead>
       <tbody>${sus.map(x => `<tr><td>${esc(x.start)}</td><td>${esc(x.end) || '<span class="badge b-휴점">휴점 중</span>'}</td><td>${esc(x.reason)}</td><td>${esc(x.mode)}</td>
         <td class="no-print">${x.end ? '' : `<button class="btn small" data-reopen="${esc(x.id)}">재개점</button> `}<button class="btn small danger" data-del-s="${esc(x.id)}">삭제</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">휴점 기록이 없습니다</div>'}</div>
@@ -342,6 +342,7 @@ function renderStore(id) {
     const t = tens.find(x => x.id === b.dataset.editT);
     const spec = [['owner', '계약점주'], ['bizName', '사업자명의'], ['bizNo', '사업자번호'], ['startDate', '시작일', 'date'], ['endDate', '종료일', 'date'],
       ['startReason', '시작사유', 'select', { items: ['신규', '명의변경', '양도양수', '상속'] }], ['endReason', '종료사유', 'select', { items: ['명의변경', '양도양수', '상속', '폐점', '계약종료', '계약해지'], blank: true }],
+      ['fee', '가맹비(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['depositHandling', '보증금 처리', 'select', { items: ['신규납부', '승계', '면제', '반환', '상계', '소멸(특약)'], blank: true }],
       ['note', '비고', 'textarea', { full: true }]];
     openModal(formHtml(`운영차수 수정 — ${t.seq}차`, spec, t)); bindForm(spec, f => A.updateRecord('tenures', t.id, f));
   });
