@@ -1,6 +1,6 @@
 // 5-4 광고분담금: 광고비 중 가맹점 부담분(기본 50%)을 기준기간 닭 공급액 비율로 나눔
 import { state, commit } from './db.js';
-import { REGIONS, esc, fmt, today, toNum } from './util.js';
+import { REGIONS, esc, fmt, today, toNum, liveFilter } from './util.js';
 
 const $ = s => document.querySelector(s);
 let toastFn = () => {};
@@ -95,7 +95,7 @@ export function renderAd(view, id, toast) {
   if (!c) { view.innerHTML = `<a class="crumb" href="#/ads">← 목록</a><div class="card empty">찾을 수 없습니다.</div>`; return; }
   const R = computeAd(c), L = R.locked;
   const prods = new Set(arr(c.products)), excluded = new Set(arr(c.excluded));
-  const plist = products(c).filter(p => !UI.qp || `${p.code} ${p.name}`.toLowerCase().includes(UI.qp.toLowerCase()));
+  const plist = products(c);
   view.innerHTML = `
   <a class="crumb no-print" href="#/ads">← 광고분담금 목록</a>
   <div class="page-head"><div><h1>${esc(c.name)} ${L ? '<span class="badge b-영업">확정 · 잠금</span>' : '<span class="badge b-휴점">작성 중</span>'}</h1>
@@ -120,7 +120,7 @@ export function renderAd(view, id, toast) {
   <div class="card"><h2>기준 품목 <span class="cnt">분담 기준이 되는 닭 품목을 체크하세요 (가맹본부 제공물품액)</span></h2>
     <div class="frow no-print" style="margin-bottom:10px"><div class="grow"><input id="d_qp" value="${esc(UI.qp)}" placeholder="품목명 검색 (예: 닭, 순살, 윙)"></div>${L ? '' : '<div class="auto"><button id="d_pall" class="btn small">보이는 품목 전체 선택</button> <button id="d_pnone" class="btn small ghost">해제</button></div>'}</div>
     <div class="tbl-wrap" style="max-height:60vh"><table><thead><tr><th></th><th>품목</th><th class="num">기준기간 출고 공급액</th></tr></thead><tbody>
-    ${plist.map(p => `<tr><td>${L ? (prods.has(p.code) ? '✔' : '') : `<input type="checkbox" data-pr="${esc(p.code)}" ${prods.has(p.code) ? 'checked' : ''} style="width:16px;height:16px">`}</td><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.code)}</span></td><td class="num">${won(p.supply)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">기준기간 출고 자료가 없습니다. 월 매출에서 매출시재 공급액을 불러오세요.</td></tr>'}
+    ${plist.map(p => `<tr data-row><td>${L ? (prods.has(p.code) ? '✔' : '') : `<input type="checkbox" data-pr="${esc(p.code)}" ${prods.has(p.code) ? 'checked' : ''} style="width:16px;height:16px">`}</td><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.code)}</span></td><td class="num">${won(p.supply)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">기준기간 출고 자료가 없습니다. 월 매출에서 매출시재 공급액을 불러오세요.</td></tr>'}
     </tbody></table></div></div>`}`;
   view.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { UI.tab = b.dataset.at; renderAd(view, id); });
   $('#d_xls').onclick = () => {
@@ -129,14 +129,15 @@ export function renderAd(view, id, toast) {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(R.rows.map(r => ({ 점포ID: r.id, 점포명: r.name, 지역: r.region, 점주: r.owner, 기준닭공급액: Math.round(r.base), 비율: r.part ? r.ratio : '', 분담금: r.part ? r.amount : '불참' }))), '점포별 분담금');
     XLSX.writeFile(wb, `광고분담금_${c.name.replace(/[^\w가-힣-]/g, '_')}_${today()}.xlsx`);
   };
-  if ($('#d_qp')) $('#d_qp').oninput = e => { UI.qp = e.target.value; const p = e.target.selectionStart; renderAd(view, id); const n = $('#d_qp'); n.focus(); n.setSelectionRange(p, p); };
+  liveFilter($('#d_qp'), () => view.querySelectorAll('tr[data-row]'), v => { UI.qp = v; });
   if (L) return;
   $('#d_edit').onclick = () => form(c);
   $('#d_del').onclick = async () => { if (confirm('삭제할까요? (변경 기록에는 남습니다)')) { await commit([{ col: 'adCampaigns', id, del: true }], '광고분담 삭제'); location.hash = '#/ads'; } };
   const saveP = () => commit([{ col: 'adCampaigns', id, data: { products: JSON.stringify([...prods]) } }], '광고분담 기준 품목');
   view.querySelectorAll('[data-pr]').forEach(cb => cb.onchange = () => { cb.checked ? prods.add(cb.dataset.pr) : prods.delete(cb.dataset.pr); saveP(); });
-  if ($('#d_pall')) $('#d_pall').onclick = () => { plist.forEach(p => prods.add(p.code)); saveP(); };
-  if ($('#d_pnone')) $('#d_pnone').onclick = () => { plist.forEach(p => prods.delete(p.code)); saveP(); };
+  const vis = () => [...view.querySelectorAll('input[data-pr]')].filter(cb => cb.closest('tr').style.display !== 'none').map(cb => cb.dataset.pr);
+  if ($('#d_pall')) $('#d_pall').onclick = () => { vis().forEach(k => prods.add(k)); saveP(); };
+  if ($('#d_pnone')) $('#d_pnone').onclick = () => { vis().forEach(k => prods.delete(k)); saveP(); };
   view.querySelectorAll('[data-part]').forEach(cb => cb.onchange = () => { cb.checked ? excluded.delete(cb.dataset.part) : excluded.add(cb.dataset.part); commit([{ col: 'adCampaigns', id, data: { excluded: JSON.stringify([...excluded]) } }], '광고분담 참여 점포'); });
   $('#d_ok').onclick = async () => {
     if (!prods.size) { alert('기준 품목을 먼저 선택하세요'); return; }

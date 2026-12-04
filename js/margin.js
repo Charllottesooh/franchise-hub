@@ -1,6 +1,6 @@
 // 차액가맹금 · 공급가격: 산정 시 공급 품목(매출시재)과 구매 품목(매입관리)을 직접 체크해 계산
 import { state, commit, bulkUpsert } from './db.js';
-import { esc, fmt, today } from './util.js';
+import { esc, fmt, today, liveFilter } from './util.js';
 import { purchaseRows } from './myerp.js';
 import { compute as computeRun } from './runs.js';
 
@@ -118,8 +118,8 @@ export function renderMargin(view, id, toast) {
   const c = computeMargin(run), L = c.locked;
   const selS = new Set(c.selS), selP = new Set(c.selP);
   const qs = UI.qs.toLowerCase(), qp = UI.qp.toLowerCase();
-  const sp = c.sp.filter(x => (!qs || `${x.code} ${x.name}`.toLowerCase().includes(qs)) && (!UI.onlySel || selS.has(x.code)));
-  const pi = c.pi.filter(x => (!qp || `${x.name} ${x.partner}`.toLowerCase().includes(qp)) && (!UI.onlySel || selP.has(x.key)));
+  const sp = c.sp.filter(x => !UI.onlySel || selS.has(x.code));
+  const pi = c.pi.filter(x => !UI.onlySel || selP.has(x.key));
   const box = (on, attr) => L ? (on ? '✔' : '') : `<input type="checkbox" ${attr} ${on ? 'checked' : ''} style="width:16px;height:16px">`;
   view.innerHTML = `
   <a class="crumb no-print" href="#/margin">← 차액가맹금 목록</a>
@@ -144,12 +144,12 @@ export function renderMargin(view, id, toast) {
     <div class="card"><h2>공급 품목 (매출시재 출고) <span class="cnt">${c.sp.length}개 · 체크 ${c.selS.length}</span></h2>
       <div class="frow no-print" style="margin-bottom:10px"><div class="grow"><input id="g_qs" placeholder="품목코드 · 품목명 검색" value="${esc(UI.qs)}"></div>${L ? '' : '<div class="auto"><button id="g_sall" class="btn small">보이는 품목 전체 선택</button> <button id="g_snone" class="btn small ghost">해제</button></div>'}</div>
       <div class="tbl-wrap" style="max-height:60vh"><table><thead><tr><th></th><th>품목</th><th class="num">출고 공급액</th><th class="num">수량</th></tr></thead><tbody>
-      ${sp.map(x => `<tr><td>${box(selS.has(x.code), `data-s="${esc(x.code)}"`)}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.code)}</span></td><td class="num">${won(x.supply)}</td><td class="num">${fmt(x.qty)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">기간 내 출고 자료가 없습니다. 월 매출에서 매출시재 공급액을 불러오세요.</td></tr>'}
+      ${sp.map(x => `<tr data-srow><td>${box(selS.has(x.code), `data-s="${esc(x.code)}"`)}</td><td><b>${esc(x.name)}</b> <span class="muted">${esc(x.code)}</span></td><td class="num">${won(x.supply)}</td><td class="num">${fmt(x.qty)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">기간 내 출고 자료가 없습니다. 월 매출에서 매출시재 공급액을 불러오세요.</td></tr>'}
       </tbody></table></div></div>
     <div class="card"><h2>구매 품목 (매입관리) <span class="cnt">${c.pi.length}개 · 체크 ${c.selP.length}</span></h2>
       <div class="frow no-print" style="margin-bottom:10px"><div class="grow"><input id="g_qp" placeholder="품목명 · 거래처 검색" value="${esc(UI.qp)}"></div>${L ? '' : '<div class="auto"><button id="g_pall" class="btn small">보이는 품목 전체 선택</button> <button id="g_pnone" class="btn small ghost">해제</button></div>'}</div>
       <div class="tbl-wrap" style="max-height:60vh"><table><thead><tr><th></th><th>품목</th><th>거래처</th><th class="num">구매 공급가액</th><th class="num">수량</th></tr></thead><tbody>
-      ${pi.map(x => `<tr><td>${box(selP.has(x.key), `data-p="${esc(x.key)}"`)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.partner)}</td><td class="num">${won(x.supply)}</td><td class="num">${fmt(x.qty)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">기간 내 구매 자료가 없습니다. 목록 화면에서 "매입관리 불러오기"를 누르세요.</td></tr>'}
+      ${pi.map(x => `<tr data-prow><td>${box(selP.has(x.key), `data-p="${esc(x.key)}"`)}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.partner)}</td><td class="num">${won(x.supply)}</td><td class="num">${fmt(x.qty)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">기간 내 구매 자료가 없습니다. 목록 화면에서 "매입관리 불러오기"를 누르세요.</td></tr>'}
       </tbody></table></div></div>
   </div>` : `
   <div class="card"><h2>공급가격 현황 <span class="cnt">체크한 공급 품목 중 출고 공급액 누적 상위 50% · 정보공개서 Ⅴ-1</span></h2>
@@ -160,8 +160,8 @@ export function renderMargin(view, id, toast) {
 
   view.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { UI.tab = b.dataset.mt; renderMargin(view, id); });
   if ($('#g_only')) $('#g_only').onchange = e => { UI.onlySel = e.target.checked; renderMargin(view, id); };
-  const keep = (sel, fn) => { const el = $(sel); if (!el) return; el.oninput = e => { fn(e.target.value); const pos = e.target.selectionStart; renderMargin(view, id); const n = $(sel); n.focus(); n.setSelectionRange(pos, pos); }; };
-  keep('#g_qs', v => UI.qs = v); keep('#g_qp', v => UI.qp = v);
+  liveFilter($('#g_qs'), () => view.querySelectorAll('tr[data-srow]'), v => { UI.qs = v; });
+  liveFilter($('#g_qp'), () => view.querySelectorAll('tr[data-prow]'), v => { UI.qp = v; });
   $('#g_xls').onclick = () => exportMargin(run, c);
   $('#g_copy').onclick = async () => {
     const nid = 'mg-' + Date.now().toString(36); const { id: _i, confirmed, status, createdAt, updatedAt, ...rest } = run;
@@ -174,9 +174,11 @@ export function renderMargin(view, id, toast) {
   const save = async (s, p) => commit([{ col: 'marginRuns', id, data: { selSales: JSON.stringify([...s]), selPurch: JSON.stringify([...p]) } }], '차액가맹금 품목 선택');
   view.querySelectorAll('[data-s]').forEach(cb => cb.onchange = () => { cb.checked ? selS.add(cb.dataset.s) : selS.delete(cb.dataset.s); save(selS, selP); });
   view.querySelectorAll('[data-p]').forEach(cb => cb.onchange = () => { cb.checked ? selP.add(cb.dataset.p) : selP.delete(cb.dataset.p); save(selS, selP); });
-  const bulk = (selId, set, list, keyF, on) => { const b = $(selId); if (b) b.onclick = () => { list.forEach(x => on ? set.add(keyF(x)) : set.delete(keyF(x))); save(selS, selP); }; };
-  bulk('#g_sall', selS, sp, x => x.code, true); bulk('#g_snone', selS, sp, x => x.code, false);
-  bulk('#g_pall', selP, pi, x => x.key, true); bulk('#g_pnone', selP, pi, x => x.key, false);
+  // 검색으로 보이는 행만 대상
+  const visible = attr => [...view.querySelectorAll(`input[${attr}]`)].filter(cb => cb.closest('tr').style.display !== 'none').map(cb => cb.getAttribute(attr));
+  const bulk = (selId, set, attr, on) => { const b = $(selId); if (b) b.onclick = () => { visible(attr).forEach(k => on ? set.add(k) : set.delete(k)); save(selS, selP); }; };
+  bulk('#g_sall', selS, 'data-s', true); bulk('#g_snone', selS, 'data-s', false);
+  bulk('#g_pall', selP, 'data-p', true); bulk('#g_pnone', selP, 'data-p', false);
   $('#g_ok').onclick = async () => {
     if (!c.n) { alert('점포 수가 없습니다. 설정에서 기준 회차를 고르거나 점포 수를 입력하세요'); return; }
     if (!confirm(`확정하면 현재 결과(가맹점당 ${chun(c.per)}천원, 매출 대비 ${c.ratio === null ? '-' : (c.ratio * 100).toFixed(2) + '%'})와 선택 품목이 잠겨 보관됩니다.\n\n확정할까요?`)) return;

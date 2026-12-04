@@ -75,3 +75,14 @@ export const r2 = v => (v === null || v === undefined || v === '' || isNaN(v)) ?
 export const fmtArea = v => { const x = r2(v); return x === null ? '' : x.toFixed(2); };
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const seqId = (storeId, seq) => `${storeId}-${String(seq).padStart(2, '0')}`;
+
+// 검색: 입력창은 다시 그리지 않고 표의 행만 숨김/표시 (한글 조합 입력이 끊기지 않도록)
+export function liveFilter(input, rows, onChange) {
+  if (!input) return;
+  const apply = () => {
+    const q = input.value.trim().toLowerCase();
+    for (const tr of rows()) tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  };
+  input.addEventListener('input', () => { onChange && onChange(input.value); apply(); });
+  apply();
+}

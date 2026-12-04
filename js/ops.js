@@ -1,6 +1,6 @@
 // 5단계 운영: 계약·갱신 알림, 분기 점검, 교육 이수
 import { state, commit } from './db.js';
-import { REGIONS, esc, fmt, today, daysBetween, addDays, toNum } from './util.js';
+import { REGIONS, esc, fmt, today, daysBetween, addDays, toNum, liveFilter } from './util.js';
 
 const $ = s => document.querySelector(s);
 let toastFn = () => {};
@@ -42,7 +42,6 @@ export function renderContracts(view, toast) {
   toastFn = toast || toastFn;
   const q = C.q.toLowerCase();
   const rows = state.stores.filter(s => operating(s, C.ref))
-    .filter(s => !q || `${s.id} ${s.name} ${s.currentOwner}`.toLowerCase().includes(q))
     .filter(s => !C.region || s.region === C.region)
     .map(s => ({ s, c: contractInfo(s, C.ref) })).filter(x => x.c)
     .filter(x => C.win === 'all' || x.c.dday <= Number(C.win))
@@ -64,7 +63,7 @@ export function renderContracts(view, toast) {
     <div style="flex:1"><label>검색</label><input id="c_q" value="${esc(C.q)}" placeholder="점포명 · ID · 점주"></div>
   </div>
   <div class="tbl-wrap"><table><thead><tr><th>점포</th><th>현 점주</th><th>계약 기준일</th><th class="num">갱신</th><th>현 계약 만료일</th><th class="num">D-day</th><th>상태</th><th>갱신요구권 만료</th><th class="no-print"></th></tr></thead><tbody>
-  ${rows.map(({ s, c }) => `<tr><td><a href="#/store/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a> <span class="muted">${esc(s.id)}</span></td><td>${esc(c.t?.owner || s.currentOwner)}</td>
+  ${rows.map(({ s, c }) => `<tr data-row><td><a href="#/store/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a> <span class="muted">${esc(s.id)}</span></td><td>${esc(c.t?.owner || s.currentOwner)}</td>
     <td>${esc(c.start)}</td><td class="num">${c.cycle ?? '-'}회</td><td>${esc(c.end)} ${c.auto ? '<span class="badge">자동</span>' : '<span class="badge b-영업">확정</span>'}</td>
     <td class="num"><b>${c.dday < 0 ? 'D+' + (-c.dday) : 'D-' + c.dday}</b></td>
     <td>${c.stage.startsWith('갱신요구') ? `<span class="badge b-휴점">${c.stage}</span>` : c.stage.startsWith('만료') ? `<span class="badge b-폐점예정">${c.stage}</span>` : '<span class="muted">정상</span>'}</td>
@@ -75,7 +74,7 @@ export function renderContracts(view, toast) {
   $('#c_ref').onchange = e => { C.ref = e.target.value || today(); renderContracts(view); };
   $('#c_win').onchange = e => { C.win = e.target.value; renderContracts(view); };
   $('#c_region').onchange = e => { C.region = e.target.value; renderContracts(view); };
-  $('#c_q').oninput = e => { C.q = e.target.value; const p = e.target.selectionStart; renderContracts(view); const n = $('#c_q'); n.focus(); n.setSelectionRange(p, p); };
+  liveFilter($('#c_q'), () => view.querySelectorAll('tbody tr[data-row]'), v => { C.q = v; });
   $('#c_xls').onclick = () => {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.map(({ s, c }) => ({ 점포ID: s.id, 점포명: s.name, 지역: s.region, 현점주: c.t?.owner || s.currentOwner, 계약기준일: c.start, 갱신횟수: c.cycle, 현계약만료일: c.end, 만료일구분: c.auto ? '자동' : '확정', 'D-day': c.dday, 상태: c.stage, 갱신요구권만료: c.rightEnd, 갱신요구권10년경과: c.rightOver ? 'Y' : '' }))), '계약갱신');
@@ -133,7 +132,6 @@ export function renderInspections(view, toast) {
   const qs = I.qs.toLowerCase();
   const stores = state.stores.filter(s => operating(s, end) && s.firstContractDate <= end)
     .filter(s => !I.region || s.region === I.region)
-    .filter(s => !qs || `${s.id} ${s.name}`.toLowerCase().includes(qs))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const list = stores.filter(s => I.f === 'done' ? map.has(s.id) : I.f === 'todo' ? !map.has(s.id) : I.f === 'bad' ? ITEMS.some(([k]) => map.get(s.id)?.[k] === '미흡') : true);
   const done = stores.filter(s => map.has(s.id)).length;
@@ -155,7 +153,7 @@ export function renderInspections(view, toast) {
     <div style="flex:1"><label>검색</label><input id="i_qs" value="${esc(I.qs)}" placeholder="점포명 · ID"></div>
   </div>
   <div class="tbl-wrap"><table><thead><tr><th>점포</th><th>지역</th><th>점검일</th><th>담당</th>${ITEMS.map(([, l]) => `<th>${l}</th>`).join('')}<th>점주 확인</th><th>비고</th><th class="no-print"></th></tr></thead><tbody>
-  ${list.map(s => { const x = map.get(s.id); return `<tr><td><a href="#/store/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a></td><td>${esc(s.region)}</td><td>${esc(x?.date || '')}</td><td>${esc(x?.inspector || '')}</td>
+  ${list.map(s => { const x = map.get(s.id); return `<tr data-row><td><a href="#/store/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a></td><td>${esc(s.region)}</td><td>${esc(x?.date || '')}</td><td>${esc(x?.inspector || '')}</td>
     ${ITEMS.map(([k]) => `<td>${gBadge(x?.[k])}</td>`).join('')}<td>${x ? (x.signed ? '✔' : '<span class="bad-t">미서명</span>') : ''}</td><td style="white-space:normal;min-width:160px" class="hint">${esc(x?.note || '')}</td>
     <td class="no-print"><button class="btn small" data-insp="${esc(s.id)}">${x ? '수정' : '점검 입력'}</button></td></tr>`; }).join('') || '<tr><td colspan="11" class="empty">해당 점포가 없습니다</td></tr>'}
   </tbody></table></div>`;
@@ -163,7 +161,7 @@ export function renderInspections(view, toast) {
   $('#i_q').onchange = e => { I.q = Number(e.target.value); renderInspections(view); };
   $('#i_f').onchange = e => { I.f = e.target.value; renderInspections(view); };
   $('#i_region').onchange = e => { I.region = e.target.value; renderInspections(view); };
-  $('#i_qs').oninput = e => { I.qs = e.target.value; const p = e.target.selectionStart; renderInspections(view); const n = $('#i_qs'); n.focus(); n.setSelectionRange(p, p); };
+  liveFilter($('#i_qs'), () => view.querySelectorAll('tbody tr[data-row]'), v => { I.qs = v; });
   $('#i_xls').onclick = () => {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stores.map(s => { const x = map.get(s.id) || {}; return { 점포ID: s.id, 점포명: s.name, 지역: s.region, 점검일: x.date || '', 담당: x.inspector || '', ...Object.fromEntries(ITEMS.map(([k, l]) => [l, x[k] || ''])), 점주확인: x.signed ? 'Y' : '', 비고: x.note || '' }; })), `${I.y}년${I.q}분기`);
@@ -205,7 +203,7 @@ export function renderTrainings(view, toast) {
   const st = stores.map(s => ({ s, ...trainingStatus(s) }));
   const qs = T.qs.toLowerCase();
   const recs = [...state.trainings].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-    .filter(r => !qs || `${r.storeId} ${state.stores.find(s => s.id === r.storeId)?.name || ''} ${r.person}`.toLowerCase().includes(qs));
+    ;
   const missing = st.filter(x => !x.ok && x.t && x.t.startDate >= '2024-01-01');
   view.innerHTML = `
   <div class="page-head"><div><h1>교육 이수</h1><div class="sub">신규 교육(교육비 2,200천원) · 양수인 교육 · 추가 교육(1,000천원, 점주 요청 시)</div></div>
@@ -218,10 +216,10 @@ export function renderTrainings(view, toast) {
   ${missing.length ? `<div class="card"><h2>교육 기록 확인 필요 <span class="cnt">현 점주 운영 시작(2024년 이후) 전후로 신규·양수인 교육 기록이 없음</span></h2><div class="chips">${missing.map(x => `<a class="chip" href="#/store/${encodeURIComponent(x.s.id)}">${esc(x.s.name)} <small>${esc(x.t.owner)} · ${esc(x.t.startDate)}</small></a>`).join('')}</div></div>` : ''}
   <div class="ctrl no-print"><div style="flex:1"><label>검색</label><input id="t_qs" value="${esc(T.qs)}" placeholder="점포명 · ID · 교육자"></div></div>
   <div class="tbl-wrap"><table><thead><tr><th>교육일</th><th>점포</th><th>교육 대상자</th><th>구분</th><th class="num">교육비</th><th>비고</th><th class="no-print"></th></tr></thead><tbody>
-  ${recs.map(r => { const s = state.stores.find(x => x.id === r.storeId); return `<tr><td>${esc(r.date)}</td><td><a href="#/store/${encodeURIComponent(r.storeId)}"><b>${esc(s?.name || r.storeId)}</b></a></td><td>${esc(r.person)}</td><td>${esc(r.type)}</td><td class="num">${fmt(r.fee)}</td><td class="hint">${esc(r.note)}</td>
+  ${recs.map(r => { const s = state.stores.find(x => x.id === r.storeId); return `<tr data-row><td>${esc(r.date)}</td><td><a href="#/store/${encodeURIComponent(r.storeId)}"><b>${esc(s?.name || r.storeId)}</b></a></td><td>${esc(r.person)}</td><td>${esc(r.type)}</td><td class="num">${fmt(r.fee)}</td><td class="hint">${esc(r.note)}</td>
     <td class="no-print"><button class="btn small" data-ted="${esc(r.id)}">수정</button> <button class="btn small danger" data-tdel="${esc(r.id)}">삭제</button></td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">교육 기록이 없습니다</td></tr>'}
   </tbody></table></div>`;
-  $('#t_qs').oninput = e => { T.qs = e.target.value; const p = e.target.selectionStart; renderTrainings(view); const n = $('#t_qs'); n.focus(); n.setSelectionRange(p, p); };
+  liveFilter($('#t_qs'), () => view.querySelectorAll('tbody tr[data-row]'), v => { T.qs = v; });
   const form = r => {
     const v = r || { date: today(), type: '신규 교육' };
     const names = [...state.stores].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
