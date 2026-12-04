@@ -1,6 +1,7 @@
 // 업무 동작: 화면 입력 → 점포/운영차수/변경이력/휴점이력 동시 갱신
 import { state, commit } from './db.js';
 import { addDays, seqId } from './util.js';
+import { registerStore, findStoreByCode, updateStoreCode, markStoreDeleted } from './sijae.js';
 
 const tenuresOf = id => state.tenures.filter(t => t.storeId === id).sort((a, b) => a.seq - b.seq);
 const lastTenure = id => { const l = tenuresOf(id); return l[l.length - 1] || null; };
@@ -8,8 +9,28 @@ const ev = (storeId, date, type, before = '', after = '', note = '', amount = nu
   ({ col: 'events', data: { storeId, date, type, before, after, note, amount, source: '통합관리' } });
 
 // 신규 점포 등록
+export const isTemp = id => /^TMP-/.test(id || '');
+export function nextTempId() {
+  const n = state.stores.map(s => (s.id.match(/^TMP-(\d+)$/) || [])[1]).filter(Boolean).map(Number);
+  return 'TMP-' + String((n.length ? Math.max(...n) : 0) + 1).padStart(3, '0');
+}
+
+// 매출시재 매장 목록에 등록 (실패해도 통합관리 등록은 유지, 점포 상세에서 다시 시도)
+export async function syncToSijae(storeId) {
+  const s = state.stores.find(x => x.id === storeId) || {};
+  try {
+    const r = await registerStore({ code: storeId, name: s.name, owner: s.currentOwner, bizNo: s.bizNo, address: s.address,
+      note1: isTemp(storeId) ? '임시코드 — POS 매장코드 발급 후 통합관리에서 변경' : '' });
+    await commit([{ col: 'stores', id: storeId, data: { sijaeStoreId: r.id, sijaeSync: r.existed ? '기존 매장과 연결' : '자동 등록' } }], '매출시재 매장 연결');
+    return r;
+  } catch (err) {
+    await commit([{ col: 'stores', id: storeId, data: { sijaeSync: '실패: ' + (err.code || err.message) } }], '매출시재 매장 등록 실패');
+    throw err;
+  }
+}
+
 export async function createStore(f) {
-  if (!f.id) throw new Error('점포ID(매장코드)를 입력하세요');
+  if (!f.id) f.id = nextTempId();
   if (state.stores.some(s => s.id === f.id)) throw new Error('이미 있는 점포ID입니다');
   const store = {
     name: f.name, region: f.region, address: f.address, area: f.area ?? null, areaSource: f.areaSource || '',
@@ -25,6 +46,7 @@ export async function createStore(f) {
   ];
   if (f.openDate) ops.push(ev(f.id, f.openDate, '오픈(내부)'));
   await commit(ops, '신규 점포 등록');
+  try { await syncToSijae(f.id); return { sijae: true }; } catch (e) { console.error(e); return { sijae: false, error: e }; }
 }
 
 // 명의변경: 이전 차수 종료(변경일 전날) + 새 차수 생성
@@ -103,6 +125,18 @@ export async function renameStoreId(oldId, newId) {
   for (const x of state.suspensions.filter(x => x.storeId === oldId)) ops.push({ col: 'suspensions', id: x.id, data: { storeId: newId } });
   ops.push(ev(newId, new Date().toISOString().slice(0, 10), '코드변경', oldId, newId));
   await commit(ops, '점포ID 변경');
+  // 매출시재 매장 코드도 변경. 이미 같은 코드로 직접 등록한 매장이 있으면 그 매장과 연결하고 임시 매장은 삭제 표시
+  try {
+    const exist = await findStoreByCode(newId);
+    if (exist) {
+      if (s.sijaeStoreId && Number(s.sijaeStoreId) !== Number(exist.id)) await markStoreDeleted(s.sijaeStoreId);
+      await commit([{ col: 'stores', id: newId, data: { sijaeStoreId: exist.id, sijaeSync: '기존 매장과 연결' } }], '매출시재 매장 연결');
+    } else if (s.sijaeStoreId) {
+      await updateStoreCode(s.sijaeStoreId, newId, '');
+      await commit([{ col: 'stores', id: newId, data: { sijaeSync: '코드 변경 반영' } }], '매출시재 매장 코드 변경');
+    } else await syncToSijae(newId);
+    return { sijae: true };
+  } catch (e) { console.error(e); return { sijae: false, error: e }; }
 }
 
 export async function deleteRecord(col, id) { await commit([{ col, id, del: true }], '기록 삭제'); }

@@ -232,7 +232,7 @@ function exportList() {
 
 /* ---------- 신규 점포 ---------- */
 function newStoreForm() {
-  const spec = [['id', '점포ID (매장코드)', 'text', { required: true, hint: 'POS 코드가 없으면 TMP-002 등 임시코드' }], ['name', '점포명', 'text', { required: true }],
+  const spec = [['id', '매장코드 (POS)', 'text', { hint: 'POS 코드가 아직 없으면 비워두세요. 임시코드(TMP-###)로 등록되고, 나중에 점포 상세의 "매장코드 입력"으로 바꿉니다' }], ['name', '점포명', 'text', { required: true }],
     ['owner', '계약점주', 'text', { required: true }], ['bizName', '사업자명의 (다를 때만)'], ['bizNo', '사업자번호'],
     ['contractDate', '가맹계약일', 'date', { required: true }], ['openDate', '오픈일 (내부)', 'date'],
     ['address', '주소', 'text', { full: true }], ['region', '지역', 'select', { items: REGIONS, blank: true, hint: '비우면 주소에서 자동' }],
@@ -243,8 +243,9 @@ function newStoreForm() {
   bindForm(spec, async f => {
     if (!f.region) f.region = sidoFromAddress(f.address);
     if (f.disclosure !== '공개' && !f.excludeReason) throw new Error('정보공개서 제외 시 사유를 입력하세요');
-    await A.createStore(f);
+    const r = await A.createStore(f);
     location.hash = '#/store/' + encodeURIComponent(f.id);
+    setTimeout(() => toast(r.sijae ? `등록 완료 · 매출시재 매장 목록에도 등록됨 (${f.id})` : '통합관리 등록 완료 · 매출시재 등록 실패 → 점포 상세에서 다시 시도하세요'), 400);
   });
 }
 
@@ -268,13 +269,14 @@ function renderStore(id) {
     <div class="acts no-print">
       <button class="btn" id="bEdit">기본정보 수정</button><button class="btn" id="bOwner">명의변경</button>
       <button class="btn" id="bSusp">휴점 등록</button><button class="btn danger" id="bClose">폐점 처리</button>
-      <button class="btn ghost" id="bRename">점포ID 변경</button><button class="btn ghost" onclick="window.print()">인쇄</button>
+      <button class="btn ${A.isTemp(s.id) ? 'primary' : 'ghost'}" id="bRename">${A.isTemp(s.id) ? '매장코드 입력' : '매장코드 변경'}</button><button class="btn ghost" onclick="window.print()">인쇄</button>
     </div>
   </div>
   <div class="detail-grid">
     <div class="card"><h2>기본 정보</h2><dl class="kv">
       <dt>현 점주</dt><dd>${esc(s.currentOwner)} ${s.bizName ? `<span class="muted">(사업자명의 ${esc(s.bizName)})</span>` : ''}</dd>
       <dt>사업자번호</dt><dd>${esc(s.bizNo) || '-'}</dd>
+      <dt>매출시재 매장</dt><dd>${s.sijaeStoreId ? `<span class="ok-t">연결됨</span> <span class="muted">${esc(s.sijaeSync || '')}</span>` : `<span class="muted">${esc(s.sijaeSync || '연결 정보 없음')}</span>`} ${s.status === '폐점' ? '' : `<button class="btn small no-print" id="bSijae">${s.sijaeStoreId ? '다시 확인' : '매출시재 확인·등록'}</button>`}</dd>
       <dt>주소</dt><dd>${esc(s.address) || '-'}</dd>
       <dt>지역</dt><dd>${esc(s.region) || '-'}</dd>
       <dt>면적</dt><dd>${fmtArea(s.area) || '-'}㎡ <span class="muted">(${pyeong(s.area) ?? '-'}평 · ${esc(s.areaSource) || '근거 없음'})</span></dd>
@@ -326,6 +328,11 @@ function renderStore(id) {
   });
 
   $('#bEdit').onclick = () => editStoreForm(s);
+  if ($('#bSijae')) $('#bSijae').onclick = async () => {
+    const b = $('#bSijae'); b.disabled = true;
+    try { const r = await A.syncToSijae(id); toast(r.existed ? '매출시재에 이미 있는 매장과 연결했습니다' : '매출시재 매장 목록에 등록했습니다'); }
+    catch (err) { alert('매출시재 등록 실패: ' + (err.code || err.message)); b.disabled = false; }
+  };
   $('#bMoney').onclick = () => {
     const spec = [['feeAmount', '가맹금 금액(원)', 'number'], ['feeDepositDate', '가맹금 예치일자', 'date'], ['feeReceiveDate', '가맹금 모계좌 수령일자', 'date'], ['feeNote', '가맹금 비고 (면제·승계 등)', 'text', { full: true }],
       ['depAmount', '보증금 금액(원)', 'number'], ['depDepositDate', '보증금 예치일자', 'date'], ['depReceiveDate', '보증금 모계좌 수령일자', 'date'], ['depNote', '보증금 비고 (승계·반환·상계·소멸 등)', 'text', { full: true }]];
@@ -354,9 +361,13 @@ function renderStore(id) {
     openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate }, s.closeDate ? '수정 저장' : '저장')); bindForm(spec, f => A.closeStore(id, f, today()));
   };
   $('#bRename').onclick = () => {
-    const spec = [['newId', '새 점포ID (POS 매장코드)', 'text', { required: true }]];
-    openModal(formHtml(`점포ID 변경 — ${esc(s.id)}`, spec, {}, '변경'));
-    bindForm(spec, async f => { await A.renameStoreId(id, f.newId); location.hash = '#/store/' + encodeURIComponent(f.newId); });
+    const spec = [['newId', 'POS 매장코드', 'text', { required: true, hint: '매출시재 매장 목록의 코드도 함께 바뀝니다. 매출시재에 이미 같은 코드가 있으면 그 매장과 연결합니다' }]];
+    openModal(formHtml(`매장코드 ${A.isTemp(s.id) ? '입력' : '변경'} — ${esc(s.name)} (현재 ${esc(s.id)})`, spec, {}, '저장'));
+    bindForm(spec, async f => {
+      f.newId = f.newId.trim();
+      const r = await A.renameStoreId(id, f.newId); location.hash = '#/store/' + encodeURIComponent(f.newId);
+      setTimeout(() => toast(r.sijae ? '매장코드 변경 · 매출시재에도 반영됨' : '통합관리 변경 완료 · 매출시재 반영 실패 → 점포 상세에서 다시 시도'), 400);
+    });
   };
   view.querySelectorAll('[data-edit-t]').forEach(b => b.onclick = () => {
     const t = tens.find(x => x.id === b.dataset.editT);

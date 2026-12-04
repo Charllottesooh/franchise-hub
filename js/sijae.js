@@ -1,8 +1,8 @@
 // 매출시재(SIJAE-2607) 읽기 전용 연결: 출고 내역을 점포별·월별로 합산
-// ※ 매출시재 DB에는 절대 쓰지 않음 (조회만)
+// ※ 매출시재 DB에는 '매장(거래처) 등록·코드 변경'만 씀. 매출·입금 등 다른 자료는 조회만
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, query, where, getDocs } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, query, where, getDocs, doc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const SIJAE_CONFIG = {
   apiKey: 'AIzaSyCwczMPx-W07iuv3YCLtbymAjoPOb-xpP4',
@@ -50,4 +50,38 @@ export async function monthlySupply(month) {
   });
   for (const p of Object.values(prod)) p.stores = p.stores.size;
   return { stores: out, products: prod, docs: snap.size };
+}
+
+/* ---------- 매장(거래처) 자동 등록 ---------- */
+// 매출시재 매장 문서 형식: 문서ID = String(id), id는 숫자. 변경분 동기화를 위해 _u(수정시각) 필수
+export async function findStoreByCode(code) {
+  const db = await conn();
+  const snap = await getDocs(query(collection(db, 'stores'), where('code', '==', code)));
+  const d = snap.docs.map(x => x.data()).find(x => !x._deleted);
+  return d || null;
+}
+
+export async function registerStore(info) {
+  const db = await conn();
+  const exist = await findStoreByCode(info.code);
+  if (exist) return { id: exist.id, existed: true };
+  const all = await getDocs(collection(db, 'stores'));
+  const maxId = all.docs.reduce((m, d) => Math.max(m, Number(d.data().id) || Number(d.id) || 0), 0);
+  const id = maxId + 1;
+  await setDoc(doc(db, 'stores', String(id)), {
+    id, code: info.code, name: info.name || '', owner: info.owner || '', bizNo: info.bizNo || '', bizType: '', bizItem: '',
+    addr: info.address || '', email: '', virtualAccNo: '', parentAcc: '', limit: 0, initBalance: 0, status: '정상',
+    note1: info.note1 || '', note2: '가맹점통합관리에서 자동 등록', _u: serverTimestamp()
+  });
+  return { id, existed: false };
+}
+
+export async function updateStoreCode(sid, newCode, note1) {
+  const db = await conn();
+  await setDoc(doc(db, 'stores', String(sid)), { code: newCode, note1: note1 || '', _u: serverTimestamp() }, { merge: true });
+}
+
+export async function markStoreDeleted(sid) {
+  const db = await conn();
+  await setDoc(doc(db, 'stores', String(sid)), { _deleted: true, _u: serverTimestamp() }, { merge: true });
 }
