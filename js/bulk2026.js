@@ -41,7 +41,7 @@ function rowsOf(wb, key) {
 const blank = v => v === '' || v === null || v === undefined;
 const num = v => (blank(v) ? null : toNum(v));
 const str = v => String(v ?? '').trim();
-const nameKey = v => str(v).replace(/\s+/g, '').replace(/점$/, '');
+const nameKey = v => str(v).replace(/\(.*?\)/g, '').replace(/둘둘치킨/g, '').replace(/[\s\-_]+/g, '').replace(/점$/, '');
 
 async function check(file) {
   const wb = XLSX.read(await file.arrayBuffer());
@@ -84,12 +84,15 @@ async function check(file) {
     const st = sStore.get(code); if (!st) return err('매출', i, `매출시재에 없는 매장코드 ${code || '(빈칸)'}`);
     const price = num(r['출고공급가액']) ?? 0, vat = num(r['출고부가세']) ?? 0;
     let total = num(r['출고합계금액']); if (total === null) total = price + vat;
-    if (!total && !price) return err('매출', i, '금액이 없음');
+    if (!total && !price) { if (!(num(r['출고수량']) ?? 0)) { R.zeroSales = (R.zeroSales || 0) + 1; return; } return err('매출', i, '금액이 없음'); }
     const tax = str(r['과세구분']) || (vat > 0 ? '과세' : '면세');
     R.sales.push({ date, storeCode: code, storeName: st.name || str(r['매장명']), productCode: str(r['상품코드']), productName: str(r['상품명']), unit: str(r['단위']),
       inQty: num(r['입수']) ?? 0, outCount: num(r['출고횟수']) ?? 0, supply: num(r['단가']) ?? 0, outQty: num(r['출고수량']) ?? 0,
       outPrice: price, outVat: vat, outTotal: total, taxType: tax, note: str(r['비고']) });
   });
+  if (R.zeroSales) R.warns.push(`② 수량·금액이 모두 0인 행 ${R.zeroSales}건은 건너뜁니다`);
+  const salesDays = new Set(R.sales.map(x => x.date));
+  if (R.sales.length && salesDays.size <= 2) R.warns.push(`② 매출이 ${[...salesDays].join(', ')} 하루(이틀)로 몰려 있습니다. 1~5월 합계라면 월별 공급매출(광고분담금·월 분석)은 5월에 모두 잡히고, 1~4월 말 시점 미수금은 맞지 않습니다. 5/31 이후 미수금과 연간 합계는 정확합니다`);
   dupWarn(R, R.sales, x => [x.date, x.storeCode, x.productCode, x.productName, x.outQty, x.outTotal].join('|'), '② 매출');
   if (snap.salesInRange.length) R.warns.push(`② 매출시재에 이미 ${FROM}~${TO} 매출 ${snap.salesInRange.length}건이 있습니다. 같은 자료라면 이중으로 들어갑니다`);
 
@@ -111,7 +114,7 @@ async function check(file) {
     if (type === '가맹점 입금' && !code) return err('통장거래', i, '가맹점 입금은 가맹점코드 필수');
     R.bank.push({ date, storeCode: code, storeName: st?.name || str(r['가맹점명']), noteType: type, inAmt, outAmt, detail: str(r['상세내역']), note: str(r['비고']) });
   });
-  dupWarn(R, R.bank, x => [x.date, x.storeCode, x.inAmt, x.outAmt, x.detail].join('|'), '③ 통장거래');
+  dupWarn(R, R.bank, x => [x.date, x.storeCode, x.inAmt, x.outAmt, x.detail, x.note].join('|'), '③ 통장거래');
   if (snap.depsInRange.length) R.warns.push(`③ 매출시재에 이미 ${FROM}~${TO} 통장 거래 ${snap.depsInRange.length}건이 있습니다. 같은 자료라면 이중으로 들어갑니다`);
 
   // ④ 통장 기초잔액
@@ -123,7 +126,26 @@ async function check(file) {
     if (v === null) R.errors.push('[통장기초잔액] 잔액이 숫자가 아님');
     else if (!acc) R.errors.push(`[통장기초잔액] 매출시재에 계좌 ${ACC.code}가 없음`);
     else R.open = { doc: acc._doc, code: ACC.code, before: acc.curAmt || 0, after: v };
-  } else if (R.bank.length) R.warns.push('④ 통장 기초잔액이 비어 있어 바꾸지 않습니다. 1~5월 거래를 넣으면 통장 잔액이 틀어질 수 있습니다');
+  } else if (R.bank.length) {
+    // 기초잔액이 5/31 기준이므로, 1~5월 거래 순액만큼 빼서 6월 이후 잔액을 그대로 유지
+    if (!acc) R.errors.push(`[통장기초잔액] 매출시재에 계좌 ${ACC.code}가 없음`);
+    else {
+      const net = sum(R.bank, 'inAmt') - sum(R.bank, 'outAmt');
+      R.open = { doc: acc._doc, code: ACC.code, before: acc.curAmt || 0, after: (acc.curAmt || 0) - net, auto: true };
+      R.warns.push(`④ 통장 기초잔액 자동 보정: 지금 ${fmt(acc.curAmt || 0)} − 1~5월 순입금 ${fmt(net)} = ${fmt(R.open.after)} (6월 이후 통장 잔액은 지금과 같게 유지)`);
+    }
+  }
+
+  // 5/31 대조: 2025-12-31 미수 + 1~5월 매출 − 1~5월 입금 = 지금 초기미수금(5/31 기준)이어야 함
+  if (R.init.length) {
+    const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+    const sm = new Map(), im = new Map();
+    R.sales.forEach(x => add(sm, x.storeCode, x.outTotal)); R.bank.forEach(x => x.storeCode && add(im, x.storeCode, x.inAmt));
+    R.recon = R.init.map(x => { const calc = x.after + (sm.get(x.code) || 0) - (im.get(x.code) || 0); return { ...x, sales: sm.get(x.code) || 0, income: im.get(x.code) || 0, calc, diff: calc - x.before }; });
+    const bad = R.recon.filter(x => Math.abs(x.diff) >= 1);
+    if (bad.length) R.warns.push(`5/31 대조 불일치 ${bad.length}곳 (아래 표 참고). 업로드하면 이 매장들의 6월 이후 미수금이 차이만큼 바뀝니다`);
+    else R.warns.push('5/31 대조: 모든 매장이 지금 매출시재 초기미수금(5/31)과 일치합니다');
+  }
 
   // ⑤ POS 월매출
   const rp = rowsOf(wb, 'pos') || [];
@@ -144,7 +166,7 @@ async function check(file) {
     if (!hubIds.has(id)) return err('POS월매출', i, `통합관리에 없는 점포ID ${id}`);
     if (!POS_MONTHS.includes(m)) return err('POS월매출', i, `연월 ${m} 오류 (2026-01~2026-11)`);
     const d = { id: `${id}_${m}`, storeId: id, month: m };
-    for (const [f, v, raw] of vals) { if (blank(raw)) continue; if (v === null) return err('POS월매출', i, '금액이 숫자가 아님'); d[f] = v; }
+    for (const [f, v, raw] of vals) { if (blank(raw)) continue; if (v === null) return err('POS월매출', i, '금액이 숫자가 아님'); d[f] = Math.round(v); }
     R.pos.push(d);
   });
   if (R.posMatched) R.warns.push(`⑤ 점포ID 없이 점포명으로 찾은 행 ${R.posMatched}건`);
@@ -157,6 +179,15 @@ function dupWarn(R, list, keyFn, label) {
   const c = new Map(); list.forEach(x => { const k = keyFn(x); c.set(k, (c.get(k) || 0) + 1); });
   const d = [...c.values()].filter(n => n > 1).length;
   if (d) R.warns.push(`${label}: 날짜·매장·금액이 똑같은 줄이 ${d}종 있습니다 (실제 같은 거래가 여러 번이면 그대로 두세요)`);
+}
+
+function reconHtml(R) {
+  const bad = (R.recon || []).filter(x => Math.abs(x.diff) >= 1).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  if (!bad.length) return '';
+  return `<details open style="margin:10px 0"><summary><b>5/31 대조 불일치 ${bad.length}곳</b> — 12/31 미수 + 1~5월 매출 − 1~5월 입금 ≠ 지금 초기미수금(5/31)</summary>
+  <div class="tbl-wrap" style="max-height:320px"><table><thead><tr><th>매장</th><th class="num">12/31 미수</th><th class="num">1~5월 매출</th><th class="num">1~5월 입금</th><th class="num">계산 5/31</th><th class="num">지금 5/31</th><th class="num">차이</th></tr></thead><tbody>
+  ${bad.map(x => `<tr><td>${esc(x.name)} <span class="muted">${esc(x.code)}</span></td><td class="num">${fmt(x.after)}</td><td class="num">${fmt(x.sales)}</td><td class="num">${fmt(x.income)}</td><td class="num">${fmt(x.calc)}</td><td class="num">${fmt(x.before)}</td><td class="num"><b>${fmt(x.diff)}</b></td></tr>`).join('')}
+  </tbody></table></div></details>`;
 }
 
 const sum = (a, k) => a.reduce((s, x) => s + (Number(x[k]) || 0), 0);
@@ -172,6 +203,7 @@ function render(toast) {
   <tr><td>④ 통장 기초잔액</td><td class="num">${R.open ? 1 : 0}</td><td class="num">${R.open ? `${fmt(R.open.after)} <span class="muted">(지금 ${fmt(R.open.before)})</span>` : '-'}</td><td>매출시재 계좌 기초잔액</td></tr>
   <tr><td>⑤ POS 월매출</td><td class="num">${R.pos.length}</td><td class="num">공급가 ${fmt(sum(R.pos, 'posSupply'))}</td><td>통합관리 월 매출</td></tr>
   </tbody></table></div>
+  ${reconHtml(R)}
   ${R.errors.length ? `<div class="note" style="border-color:var(--err)"><b style="color:var(--err)">오류 ${R.errors.length}건 — 고친 뒤 다시 올려주세요 (저장 불가)</b><br>${R.errors.slice(0, 40).map(esc).join('<br>')}${R.errors.length > 40 ? '<br>…' : ''}</div>` : ''}
   ${R.warns.length ? `<div class="note"><b>확인 사항</b><br>${R.warns.map(esc).join('<br>')}</div>` : ''}
   ${ok ? `<p><button class="btn primary" id="b26go">검사 통과 · 저장하기</button> <button class="btn ghost" id="b26x">취소</button></p>` : ''}`;
