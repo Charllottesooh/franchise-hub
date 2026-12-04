@@ -2,6 +2,7 @@ import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCrea
 import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
 import { renderSales, refreshSales } from './sales.js';
+import { renderRuns, renderRun } from './runs.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
   toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
 
@@ -69,11 +70,11 @@ $('#menuBtn').addEventListener('click', () => $('#side').classList.toggle('open'
 function render(fromData = false) {
   const h = location.hash || '#/list';
   const [, page, arg] = h.split('/');
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list')));
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page || (page === 'store' && a.dataset.nav === 'list') || (page === 'run' && a.dataset.nav === 'runs')));
   // 데이터 갱신으로 재렌더링될 때 입력 중인 필터 포커스 유지
   const key = h;
   if (fromData && key === routeKey && (page === 'import' || page === 'audit')) return;
-  if (fromData && key === routeKey && page === 'sales' && ((view.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') || !$('#modal').classList.contains('hidden'))) return;
+  if (fromData && key === routeKey && (page === 'sales' || page === 'run') && ((view.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'list') { renderListBody(); return; }
   if (fromData && key === routeKey && page === 'sales') { refreshSales(); return; }
   routeKey = key;
@@ -82,6 +83,8 @@ function render(fromData = false) {
   else if (page === 'audit') renderAudit();
   else if (page === 'disclosure') renderDisclosure(view);
   else if (page === 'sales') renderSales(view, toast);
+  else if (page === 'runs') renderRuns(view, toast);
+  else if (page === 'run') renderRun(view, decodeURIComponent(arg), toast);
   else renderList();
 }
 
