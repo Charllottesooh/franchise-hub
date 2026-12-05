@@ -197,7 +197,7 @@ async function openBizMatch() {
 }
 
 /* ---------- 연도별 현황 (점포 목록 상단) ---------- */
-const YV = { y: new Date().getFullYear(), all: true, open: '' };
+const YV = { y: new Date().getFullYear(), all: false, open: '' };
 function renderYear() {
   const el = $('#yearBox'); if (!el) return;
   const m = movement(state.stores, state.events, YV.y, 0, YV.all);
@@ -213,7 +213,7 @@ function renderYear() {
     detail = `<table><thead><tr><th>점포ID</th><th>점포명</th><th>지역</th><th>현 점주</th><th>최초계약일</th><th>폐점일</th><th>종료구분</th></tr></thead><tbody>${storeRows(list) || '<tr><td colspan="7" class="empty">없음</td></tr>'}</tbody></table>`; }
   el.innerHTML = `<div class="card"><h2>연도별 현황
       <select id="yv_y" style="width:auto;margin-left:8px">${years.map(y => `<option ${y === YV.y ? 'selected' : ''}>${y}</option>`).join('')}</select>
-      <select id="yv_all" style="width:auto">${[['1', '전체 가맹점'], ['0', '정보공개서 공개 대상만']].map(([v, l]) => `<option value="${v}" ${(YV.all ? '1' : '0') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="yv_all" style="width:auto">${[['0', '정보공개서 공개 대상만'], ['1', '전체 가맹점 (제외 점포 포함)']].map(([v, l]) => `<option value="${v}" ${(YV.all ? '1' : '0') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <span class="cnt">직영점 제외 · 숫자를 누르면 해당 점포 목록</span></h2>
     <div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:8px">
       ${box('opening', '연초 가맹점수', m.opening.length, `${YV.y - 1}-12-31 영업 중`)}
