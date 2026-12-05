@@ -1,6 +1,7 @@
 import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, bulkUpsert, recentAudit, commit } from './db.js';
 import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
+import { listSijaeStores } from './sijae.js';
 import { renderSales, refreshSales } from './sales.js';
 import { renderRuns, renderRun } from './runs.js';
 import { renderMarginList, renderMargin } from './margin.js';
@@ -149,12 +150,56 @@ const COLS = [['id', '점포ID'], ['name', '점포명'], ['region', '지역'], [
   ['firstContractDate', '최초계약일'], ['baseDate', '영업기산일'], ['days', '영업일수', 'num'], ['area', '면적(㎡)', 'num'], ['py', '평', 'num'], ['closeDate', '폐점일']];
 
 let showMore = false;
+/* ---------- 사업자번호: 매출시재 거래처 자료로 채우기 ---------- */
+const fmtBiz = v => { const d = String(v || '').replace(/\D/g, ''); return d.length === 10 ? `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` : String(v || '').trim(); };
+const nmKey = v => String(v || '').replace(/\s/g, '');
+async function openBizMatch() {
+  openModal('<h3>사업자번호 매치</h3><p class="hint">매출시재 거래처 목록을 불러오는 중…</p>');
+  let sj;
+  try { sj = await listSijaeStores(); } catch (e) { $('#modalBody').innerHTML = `<h3>사업자번호 매치</h3><p class="bad-t">매출시재 불러오기 실패: ${esc(e.code || e.message)}</p>`; return; }
+  const byCode = new Map(sj.map(x => [String(x.code || '').trim(), x])), byId = new Map(sj.map(x => [String(x.id), x]));
+  const has = state.stores.filter(s => (s.bizNo || '').trim());
+  const rows = [], miss = [];
+  for (const s of state.stores) {
+    if ((s.bizNo || '').trim()) continue;
+    const m = byCode.get(String(s.id).trim()) || (s.sijaeStoreId != null ? byId.get(String(s.sijaeStoreId)) : null);
+    if (!m || !String(m.bizNo || '').trim()) { miss.push({ s, why: m ? '매출시재에도 사업자번호 없음' : '매출시재 거래처 없음' }); continue; }
+    const same = !m.owner || nmKey(m.owner) === nmKey(s.currentOwner);
+    rows.push({ s, m, biz: fmtBiz(m.bizNo), same });
+  }
+  const diff = rows.filter(r => !r.same).length;
+  $('#modalBody').innerHTML = `<h3>사업자번호 매치 — 매출시재 거래처 기준</h3>
+    <p class="hint">점포ID와 매출시재 가맹점코드가 같은 거래처의 사업자번호를 가져옵니다. 이미 사업자번호가 있는 점포(${has.length}곳)는 건드리지 않습니다.<br>
+    대표자명이 다른 ${diff}곳은 점주 변경 등으로 다른 사람 번호일 수 있어 <b>체크 해제</b>해 두었습니다. 확인 후 직접 체크하세요.</p>
+    <div class="tbl-wrap" style="max-height:420px;overflow:auto"><table><thead><tr><th><input type="checkbox" id="bmAll"></th><th>점포ID</th><th>점포명</th><th>현 점주</th><th>매출시재 대표자</th><th>사업자번호</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td><input type="checkbox" class="bmChk" value="${i}" ${r.same ? 'checked' : ''}></td><td>${esc(r.s.id)}</td><td>${esc(r.s.name)}</td><td>${esc(r.s.currentOwner)}</td><td class="${r.same ? '' : 'bad-t'}">${esc(r.m.owner || '-')}</td><td>${esc(r.biz)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">가져올 항목이 없습니다</td></tr>'}
+    </tbody></table></div>
+    ${miss.length ? `<details style="margin-top:10px"><summary class="hint">매치 안 된 점포 ${miss.length}곳</summary><div class="hint" style="margin-top:6px;line-height:1.7">${miss.map(x => `${esc(x.s.id)} ${esc(x.s.name)} — ${x.why}`).join('<br>')}</div></details>` : ''}
+    <p class="hint">현재 운영차수(종료일 없는 차수)의 사업자번호가 비어 있으면 함께 채웁니다.</p>
+    <div class="actions"><button type="button" class="btn" onclick="closeModal()">취소</button><button class="btn primary" id="bmGo">선택 항목 저장</button></div>`;
+  $('#bmAll').onchange = e => document.querySelectorAll('.bmChk').forEach(c => c.checked = e.target.checked);
+  $('#bmGo').onclick = async () => {
+    const sel = [...document.querySelectorAll('.bmChk:checked')].map(c => rows[+c.value]);
+    if (!sel.length) { alert('선택된 점포가 없습니다'); return; }
+    if (!confirm(`${sel.length}개 점포에 사업자번호를 저장합니다. 진행할까요?`)) return;
+    const ops = [];
+    for (const r of sel) {
+      ops.push({ col: 'stores', id: r.s.id, data: { bizNo: r.biz } });
+      const t = state.tenures.find(x => x.storeId === r.s.id && !x.endDate && !(x.bizNo || '').trim());
+      if (t) ops.push({ col: 'tenures', id: t.id, data: { bizNo: r.biz } });
+    }
+    $('#bmGo').disabled = true;
+    try { for (let i = 0; i < ops.length; i += 200) await commit(ops.slice(i, i + 200), '사업자번호 매치(매출시재)'); closeModal(); toast(`${sel.length}개 점포 사업자번호 저장`); }
+    catch (e) { alert('저장 실패: ' + (e.code || e.message)); $('#bmGo').disabled = false; }
+  };
+}
+
 function renderList() {
   const opt = (items, v) => `<option value="">전체</option>` + items.map(i => `<option ${i === v ? 'selected' : ''}>${i}</option>`).join('');
   view.innerHTML = `
   <div class="page-head">
     <div><h1>점포 목록</h1><div class="sub">점포를 누르면 상세 정보와 이력을 볼 수 있습니다</div></div>
-    <div class="acts no-print"><button id="xls" class="btn">엑셀 다운로드</button><button class="btn" onclick="window.print()">인쇄</button><button id="newStore" class="btn primary">+ 신규 점포 등록</button></div>
+    <div class="acts no-print"><button id="bizMatch" class="btn">사업자번호 매치(매출시재)</button><button id="xls" class="btn">엑셀 다운로드</button><button class="btn" onclick="window.print()">인쇄</button><button id="newStore" class="btn primary">+ 신규 점포 등록</button></div>
   </div>
   <div id="kpis"></div>
   <div class="filters no-print">
@@ -184,6 +229,7 @@ function renderList() {
   $('#f_more').addEventListener('click', () => { showMore = !showMore; $('#moreRow').classList.toggle('hidden', !showMore); $('#f_more').textContent = showMore ? '상세 필터 ▴' : '상세 필터 ▾'; });
   $('#f_reset').addEventListener('click', () => { Object.assign(F, { q: '', region: '', status: '', disclosure: '', cFrom: '', cTo: '', aMin: '', aMax: '', yMin: '', yMax: '' }); renderList(); });
   $('#newStore').addEventListener('click', newStoreForm);
+  $('#bizMatch').onclick = openBizMatch;
   $('#xls').addEventListener('click', exportList);
   renderListBody();
 }

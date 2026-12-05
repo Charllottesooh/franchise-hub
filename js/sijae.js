@@ -52,6 +52,13 @@ export async function monthlySupply(month) {
   return { stores: out, products: prod, docs: snap.size };
 }
 
+// 매출시재 매장(거래처) 전체 목록 (삭제분 제외) — 사업자번호 매치 등 조회용
+export async function listSijaeStores() {
+  const db = await conn();
+  const snap = await getDocs(collection(db, 'stores'));
+  return snap.docs.map(d => d.data()).filter(x => !x._deleted);
+}
+
 /* ---------- 매장(거래처) 자동 등록 ---------- */
 // 매출시재 매장 문서 형식: 문서ID = String(id), id는 숫자. 변경분 동기화를 위해 _u(수정시각) 필수
 export async function findStoreByCode(code) {
