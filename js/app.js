@@ -10,7 +10,7 @@ import { renderAds, renderAd } from './ads.js';
 import { renderBackup, backupDue } from './backup.js';
 import { bulkCardHtml, bindBulk } from './bulk2026.js';
 import { REGIONS, STATUSES, DISCLOSURES, SUSPEND_MODES, toYMD, today, businessDays, tenureAt, sidoFromAddress,
-  toNum, fmt, pyeong, esc, seqId, r2, fmtArea } from './util.js';
+  toNum, fmt, pyeong, esc, seqId, r2, fmtArea, daysBetween } from './util.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view');
@@ -300,6 +300,20 @@ function newStoreForm() {
 
 /* ---------- 점포 상세 ---------- */
 const SUPPORT_TYPES = ['물품지원', '상품지원', '현금지원', '인테리어지원', '판촉물지원', '광고지원', '기타'];
+// 폐점일(또는 기준일)까지 실제 영업일수와 차감된 휴점일수 — 표시 전용 (평균 계산은 businessDays 그대로)
+function daysUntil(store, suspensions, endDate) {
+  const base = store.baseDate;
+  if (!base || !endDate || base > endDate) return null;
+  let cut = 0;
+  for (const x of suspensions) {
+    if (x.storeId !== store.id || x.mode !== '영업일수 차감' || !x.start) continue;
+    const from = x.start > base ? x.start : base;
+    const to = x.end && x.end < endDate ? x.end : endDate;
+    if (to > from) cut += daysBetween(from, to);
+  }
+  const total = daysBetween(base, endDate);
+  return { total, cut, days: Math.max(0, total - cut) };
+}
 let storeTab = 'tenure';
 function renderStore(id) {
   const s = state.stores.find(x => x.id === id);
@@ -344,8 +358,13 @@ function renderStore(id) {
     </div>
     <div>
       <div class="card"><h2>영업 기간</h2>
-        <div class="big-num">${days === null ? '-' : fmt(days) + '일'}</div>
-        <div class="hint" style="margin-bottom:14px">기준일 ${ref}${days !== null ? ` · 약 ${Math.floor(days / 30.4)}개월` : (s.closeDate && s.closeDate <= ref ? ' · 기준일 이전 폐점' : '')}</div>
+        ${(() => {
+          const closed = s.closeDate && s.closeDate <= ref;
+          const r = daysUntil(s, state.suspensions, closed ? s.closeDate : ref);
+          if (!r) return `<div class="big-num">-</div><div class="hint" style="margin-bottom:14px">기준일 ${ref}</div>`;
+          return `<div class="big-num">${fmt(r.days)}일${closed ? ' <span class="badge b-폐점" style="font-size:12px;vertical-align:middle">폐점일까지</span>' : ''}</div>
+          <div class="hint" style="margin-bottom:14px">${closed ? `폐점일 ${esc(s.closeDate)}까지` : `기준일 ${ref}까지`} · 약 ${Math.floor(r.days / 30.4)}개월${r.cut ? ` · 전체 ${fmt(r.total)}일 − 휴점 차감 ${fmt(r.cut)}일` : ''}${closed ? '<br>폐점 점포는 기준일 평균 영업기간 계산에는 들어가지 않습니다' : ''}</div>`;
+        })()}
         <dl class="kv"><dt>최초계약일</dt><dd>${esc(s.firstContractDate) || '-'}</dd>
           <dt>영업기산일</dt><dd>${esc(s.baseDate) || '-'} <div class="hint">${esc(s.baseDateNote)}</div></dd>
           <dt>폐점일</dt><dd>${esc(s.closeDate) || '-'}</dd></dl></div>
