@@ -217,11 +217,11 @@ function renderYear() {
       <div class="yc-ctl"><select id="yv_y">${years.map(y => `<option value="${y}" ${y === YV.y ? 'selected' : ''}>${y}년</option>`).join('')}</select>
       <select id="yv_all">${[['0', '정보공개서 공개 대상만'], ['1', '전체 가맹점 (제외 점포 포함)']].map(([v, l]) => `<option value="${v}" ${(YV.all ? '1' : '0') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <div class="ykpis">
-      ${box('opening', '연초 가맹점수', m.opening.length, `${YV.y - 1}-12-31 영업 중`, '#5B6472')}
-      ${box('newOnes', '신규 매장', m.newOnes.length, '최초계약일 기준', 'var(--ok)')}
-      ${box('changes', '명의변경', m.changes.length, m.changes.length === m.changesEv.length ? '운영차수 기준' : `운영차수 기준 · <span class="bad-t">변경이력 ${m.changesEv.length}건과 다름</span>`, 'var(--info)')}
-      ${box('closed', '폐점 가맹점', closed.length, `계약종료 ${m.ended.length} · 계약해지 ${m.terminated.length}`, 'var(--err)')}
-      ${box('closing', '총 가맹점수 (연말)', m.closing.length, cur ? `${YV.y}-12-31 기준 · 현재 입력분` : `${YV.y}-12-31 영업 중`, '#1F2A44')}
+      ${box('opening', '연초 가맹점수', m.opening.length, `${YV.y - 1}-12-31 영업 중`, '#FFD54A')}
+      ${box('newOnes', '신규', m.newOnes.length, '최초계약일 기준', '#FF8FB8')}
+      ${box('changes', '명의변경', m.changes.length, m.changes.length === m.changesEv.length ? '운영차수 기준' : `운영차수 기준 · <span style="color:#FFB4B4">변경이력 ${m.changesEv.length}건과 다름</span>`, '#FFFFFF')}
+      ${box('closed', '폐점', closed.length, `계약종료 ${m.ended.length} · 계약해지 ${m.terminated.length}`, '#FF5A5F')}
+      ${box('closing', '총 가맹점수', m.closing.length, cur ? `${YV.y}-12-31 기준 · 현재 입력분` : `${YV.y}-12-31 영업 중`, '#FFD54A')}
     </div>
     <div class="yc-fx">연초 <b>${m.opening.length}</b> + 신규 <b>${m.newOnes.length}</b> − 폐점 <b>${closed.length}</b> = <b>${fx}</b>
       ${m.check ? '<span class="pill ok">✓ 연말과 일치</span>' : `<span class="pill bad">✗ 연말 ${m.closing.length}과 불일치 · 계약일·폐점일 누락 점포 확인</span>`}</div>
