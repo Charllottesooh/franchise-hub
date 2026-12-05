@@ -275,6 +275,7 @@ function renderStore(id) {
     </div>
   </div>
   <div class="detail-grid">
+    <div>
     <div class="card"><h2>기본 정보</h2><dl class="kv">
       <dt>현 점주</dt><dd>${esc(s.currentOwner)} ${s.bizName ? `<span class="muted">(사업자명의 ${esc(s.bizName)})</span>` : ''}</dd>
       <dt>사업자번호</dt><dd>${esc(s.bizNo) || '-'}</dd>
@@ -286,6 +287,12 @@ function renderStore(id) {
       ${s.disclosure !== '공개' ? `<dt>제외 사유</dt><dd>${esc(s.excludeReason)}</dd>` : ''}
       <dt>비고</dt><dd>${esc(s.note) || '-'}</dd>
     </dl></div>
+    <div class="card"><h2>가맹금 · 보증금 <span class="cnt">현재 점주 기준</span><button class="btn small no-print" id="bMoney" style="margin-left:auto">수정</button></h2>
+      <div class="tbl-wrap"><table><thead><tr><th>구분</th><th class="num">금액(원)</th><th>예치일자</th><th>모계좌 수령일자</th><th>비고 (승계·반환·면제 등 상세)</th></tr></thead><tbody>
+        <tr><td><b>가맹금</b></td><td class="num">${fmt(s.feeAmount) || '<span class="muted">-</span>'}</td><td>${esc(s.feeDepositDate) || '-'}</td><td>${esc(s.feeReceiveDate) || '-'}</td><td style="white-space:normal;min-width:200px">${esc(s.feeNote) || ''}</td></tr>
+        <tr><td><b>보증금</b></td><td class="num">${fmt(s.depAmount) || '<span class="muted">-</span>'}</td><td>${esc(s.depDepositDate) || '-'}</td><td>${esc(s.depReceiveDate) || '-'}</td><td style="white-space:normal;min-width:200px">${esc(s.depNote) || ''}</td></tr>
+      </tbody></table></div></div>
+    </div>
     <div>
       <div class="card"><h2>영업 기간</h2>
         <div class="big-num">${days === null ? '-' : fmt(days) + '일'}</div>
@@ -293,22 +300,15 @@ function renderStore(id) {
         <dl class="kv"><dt>최초계약일</dt><dd>${esc(s.firstContractDate) || '-'}</dd>
           <dt>영업기산일</dt><dd>${esc(s.baseDate) || '-'} <div class="hint">${esc(s.baseDateNote)}</div></dd>
           <dt>폐점일</dt><dd>${esc(s.closeDate) || '-'}</dd></dl></div>
-      ${s.closeDate ? `<div class="card"><h2>폐점 정산</h2><dl class="kv">
+      ${s.closeDate ? `<div class="card"><h2>폐점 정산<button class="btn small no-print" id="bClosure" style="margin-left:auto">수정</button></h2><dl class="kv">
         <dt>최종거래일</dt><dd>${esc(cl.lastDealDate) || '-'}</dd><dt>최종 미수금</dt><dd>${fmt(cl.unpaid) || '-'}</dd>
         <dt>보증금</dt><dd>${fmt(cl.deposit) || '-'}</dd><dt>상계금액</dt><dd>${fmt(cl.offsetAmount) || '-'}</dd>
         <dt>반환</dt><dd>${fmt(cl.returnAmount) || '-'} ${cl.returnDate ? `<span class="muted">(${esc(cl.returnDate)})</span>` : ''}</dd>
         <dt>잔여 미수금</dt><dd><b>${fmt(cl.unpaidRemain) || '-'}</b></dd><dt>위약금</dt><dd>${fmt(cl.penalty) || '-'}</dd>
         <dt>폐점사유</dt><dd>${esc(cl.reason) || '-'}</dd></dl></div>` : ''}
-    </div>
-  </div>
-  <div class="detail-grid">
-    <div class="card"><h2>가맹금 · 보증금 <span class="cnt">현재 점주 기준</span><button class="btn small no-print" id="bMoney" style="margin-left:auto">수정</button></h2>
-      <div class="tbl-wrap"><table><thead><tr><th>구분</th><th class="num">금액(원)</th><th>예치일자</th><th>모계좌 수령일자</th><th>비고 (승계·반환·면제 등 상세)</th></tr></thead><tbody>
-        <tr><td><b>가맹금</b></td><td class="num">${fmt(s.feeAmount) || '<span class="muted">-</span>'}</td><td>${esc(s.feeDepositDate) || '-'}</td><td>${esc(s.feeReceiveDate) || '-'}</td><td style="white-space:normal;min-width:200px">${esc(s.feeNote) || ''}</td></tr>
-        <tr><td><b>보증금</b></td><td class="num">${fmt(s.depAmount) || '<span class="muted">-</span>'}</td><td>${esc(s.depDepositDate) || '-'}</td><td>${esc(s.depReceiveDate) || '-'}</td><td style="white-space:normal;min-width:200px">${esc(s.depNote) || ''}</td></tr>
-      </tbody></table></div></div>
     <div class="card"><h2>내부 메모 <span class="cnt">본부 내부용</span><button class="btn small no-print" id="bMemo" style="margin-left:auto">수정</button></h2>
       <div style="white-space:pre-wrap;line-height:1.6">${esc(s.internalMemo) || '<span class="muted">작성된 메모가 없습니다</span>'}</div></div>
+    </div>
   </div>
   <div class="card">
     <div class="tabs">${tab('tenure', '운영차수', tens.length)}${tab('susp', '휴점이력', sus.length)}${tab('event', '변경이력', evs.length)}</div>
@@ -361,6 +361,14 @@ function renderStore(id) {
       ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
       ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
     openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate }, s.closeDate ? '수정 저장' : '저장')); bindForm(spec, f => A.closeStore(id, f, today()));
+  };
+  if ($('#bClosure')) $('#bClosure').onclick = () => {
+    const spec = [['endType', '종료 구분 (정보공개서)', 'select', { items: ['계약해지', '계약종료'] }],
+      ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['offsetAmount', '상계금액(원)', 'number'],
+      ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
+      ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
+    openModal(formHtml(`폐점 정산 수정 — ${esc(s.name)}`, spec, s.closure || {}, '수정 저장'));
+    bindForm(spec, f => A.updateRecord('stores', id, { closure: { ...(s.closure || {}), ...f } }));
   };
   $('#bDelStore').onclick = async () => {
     if (A.storeHasSales(id)) { alert('매출 자료가 있는 점포는 삭제할 수 없습니다.\n영업을 끝낸 점포는 "폐점 처리"를 사용해 주세요.'); return; }
