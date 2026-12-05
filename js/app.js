@@ -252,6 +252,7 @@ function newStoreForm() {
 }
 
 /* ---------- 점포 상세 ---------- */
+const SUPPORT_TYPES = ['물품지원', '상품지원', '현금지원', '인테리어지원', '판촉물지원', '광고지원', '기타'];
 let storeTab = 'tenure';
 function renderStore(id) {
   const s = state.stores.find(x => x.id === id);
@@ -262,6 +263,7 @@ function renderStore(id) {
   const sus = state.suspensions.filter(x => x.storeId === id).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
   const evs = state.events.filter(x => x.storeId === id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const cl = s.closure || {};
+  const sup = (s.supports || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const tab = (k, l, n) => `<button data-tab="${k}" class="${storeTab === k ? 'on' : ''}">${l} <span class="muted">${n}</span></button>`;
   view.innerHTML = `
   <a class="crumb no-print" href="#/list">← 점포 목록</a>
@@ -306,6 +308,11 @@ function renderStore(id) {
         <dt>반환</dt><dd>${fmt(cl.returnAmount) || '-'} ${cl.returnDate ? `<span class="muted">(${esc(cl.returnDate)})</span>` : ''}</dd>
         <dt>잔여 미수금</dt><dd><b>${fmt(cl.unpaidRemain) || '-'}</b></dd><dt>위약금</dt><dd>${fmt(cl.penalty) || '-'}</dd>
         <dt>폐점사유</dt><dd>${esc(cl.reason) || '-'}</dd></dl></div>` : ''}
+    <div class="card"><h2>지원 이력 <span class="cnt">${sup.length}건${sup.length ? ' · 합계 ' + fmt(sup.reduce((a, x) => a + (Number(x.amount) || 0), 0)) + '원' : ''}</span><button class="btn small no-print" id="bSupAdd" style="margin-left:auto">추가</button></h2>
+      ${sup.length ? `<div class="tbl-wrap"><table><thead><tr><th>일자</th><th>구분</th><th>내용(품목·수량)</th><th class="num">금액(원)</th><th>비고</th><th class="no-print"></th></tr></thead><tbody>
+        ${sup.map(x => `<tr><td>${esc(x.date) || '-'}</td><td><b>${esc(x.type)}</b></td><td style="white-space:normal;min-width:120px">${esc(x.item)}</td><td class="num">${fmt(x.amount) || '-'}</td><td style="white-space:normal;min-width:140px">${esc(x.note)}</td>
+          <td class="no-print" style="white-space:nowrap"><button class="btn small" data-sup-e="${esc(x.id)}">수정</button> <button class="btn small danger" data-sup-d="${esc(x.id)}">삭제</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="muted">지원 이력이 없습니다</div>'}</div>
     <div class="card"><h2>내부 메모 <span class="cnt">본부 내부용</span><button class="btn small no-print" id="bMemo" style="margin-left:auto">수정</button></h2>
       <div style="white-space:pre-wrap;line-height:1.6">${esc(s.internalMemo) || '<span class="muted">작성된 메모가 없습니다</span>'}</div></div>
     </div>
@@ -370,6 +377,22 @@ function renderStore(id) {
     openModal(formHtml(`폐점 정산 수정 — ${esc(s.name)}`, spec, s.closure || {}, '수정 저장'));
     bindForm(spec, f => A.updateRecord('stores', id, { closure: { ...(s.closure || {}), ...f } }));
   };
+  const supSpec = [['date', '지원일자', 'date', { required: true }], ['type', '구분', 'select', { items: SUPPORT_TYPES }], ['amount', '금액(원)', 'number'],
+    ['item', '내용 (품목·수량 등)', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
+  const saveSup = list => A.updateRecord('stores', id, { supports: list });
+  $('#bSupAdd').onclick = () => {
+    openModal(formHtml(`지원 이력 추가 — ${esc(s.name)}`, supSpec, { date: today() }));
+    bindForm(supSpec, f => saveSup([...(s.supports || []), { id: 'sp' + Date.now().toString(36), ...f }]));
+  };
+  view.querySelectorAll('[data-sup-e]').forEach(b => b.onclick = () => {
+    const x = (s.supports || []).find(y => y.id === b.dataset.supE);
+    openModal(formHtml(`지원 이력 수정 — ${esc(s.name)}`, supSpec, x, '수정 저장'));
+    bindForm(supSpec, f => saveSup((s.supports || []).map(y => y.id === x.id ? { ...y, ...f } : y)));
+  });
+  view.querySelectorAll('[data-sup-d]').forEach(b => b.onclick = async () => {
+    if (!confirm('이 지원 이력을 삭제할까요? (변경 기록에는 남습니다)')) return;
+    await saveSup((s.supports || []).filter(y => y.id !== b.dataset.supD)); toast('삭제되었습니다');
+  });
   $('#bDelStore').onclick = async () => {
     if (A.storeHasSales(id)) { alert('매출 자료가 있는 점포는 삭제할 수 없습니다.\n영업을 끝낸 점포는 "폐점 처리"를 사용해 주세요.'); return; }
     const typed = prompt(`"${s.name}" 점포와 운영차수·변경이력·휴점이력을 모두 삭제합니다.\n(변경 기록에는 남습니다)\n\n확인하려면 점포명을 그대로 입력하세요.`);
