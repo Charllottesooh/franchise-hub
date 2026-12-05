@@ -186,3 +186,25 @@ tr.click:hover td{background:#FFF8F9}
 .mgrid td:nth-child(2),.mgrid th:nth-child(2){position:sticky;left:0;background:#fff;z-index:1}
 .mgrid th:nth-child(2){z-index:3;background:#FAFAFB}
 .mgrid tr.total td{position:sticky;top:37px;z-index:1}
+
+/* 연도별 현황 (점포 목록 상단) */
+.year-card{background:#F2F5FA;border:1px solid #DCE3EF;border-radius:var(--r);padding:18px 20px 16px;margin-bottom:22px}
+.yc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.yc-head h2{margin:0 0 2px;font-size:16px;font-weight:700}
+.yc-ctl{display:flex;gap:8px}.yc-ctl select{width:auto;background:#fff}
+.ykpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ykpi{background:#fff;border:1px solid #E1E6EE;border-top:3px solid var(--c);border-radius:10px;padding:12px 14px;cursor:pointer;transition:box-shadow .12s,transform .12s}
+.ykpi:hover{box-shadow:0 4px 12px rgba(16,24,40,.08)}
+.ykpi.on{box-shadow:0 0 0 2px var(--c);}
+.ykpi span{display:block;font-size:12px;color:var(--mu);font-weight:600}
+.ykpi b{display:block;font-size:26px;font-weight:700;color:var(--c);margin:4px 0 2px;letter-spacing:-.02em}
+.ykpi small{font-size:11.5px;color:var(--mu)}
+.yc-fx{margin-top:12px;font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:999px;font-weight:600}
+.pill.ok{background:var(--ok-l);color:var(--ok)}.pill.bad{background:var(--err-l);color:var(--err)}
+.yc-detail{margin-top:12px;max-height:360px;overflow:auto;background:#fff;border:1px solid #E1E6EE;border-radius:10px}
+.sec-label{font-size:13px;font-weight:700;color:var(--ink2);margin:0 0 10px;padding-left:10px;border-left:3px solid var(--pri)}
+.sec-label span{font-weight:500;color:var(--mu);font-size:12px;margin-left:6px}
+@media (max-width:1200px){.ykpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.ykpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.year-card{background:#fff}}

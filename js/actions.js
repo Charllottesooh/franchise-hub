@@ -50,12 +50,82 @@ export async function createStore(f) {
 }
 
 // 명의변경: 이전 차수 종료(변경일 전날) + 새 차수 생성
+/* ---------- 운영차수 정리: 추가(소급)·수정·삭제 후 날짜·차수·현 점주 자동 연결 ---------- */
+const CHANGE_REASONS = ['명의변경', '양도양수', '상속'];
+const T_FIELDS = ['owner', 'bizName', 'bizNo', 'startDate', 'startReason', 'fee', 'deposit', 'depositHandling', 'note'];
+// 차수 문서 ID: 기본은 점포ID-차수, 이미 쓰인 ID면 자동 ID
+const newTenureId = (storeId, seq) => { const c = seqId(storeId, seq); return state.tenures.some(t => t.id === c) ? null : c; };
+
+function relinkOps(storeId, list, origById) {
+  const store = state.stores.find(x => x.id === storeId) || {};
+  const sorted = list.slice().sort((a, b) => (a.startDate || '9999').localeCompare(b.startDate || '9999') || (a.seq || 0) - (b.seq || 0));
+  const ops = [];
+  sorted.forEach((t, i) => {
+    const next = sorted[i + 1];
+    const want = {
+      seq: i + 1,
+      endDate: next ? (next.startDate ? addDays(next.startDate, -1) : '') : (store.closeDate || ''),
+      endReason: next ? (next.startReason || '') : (store.closeDate ? (store.closure?.endType || '폐점') : '')
+    };
+    if (t._new) {
+      const data = { storeId, ...Object.fromEntries(T_FIELDS.map(k => [k, t[k] ?? (k === 'fee' || k === 'deposit' ? null : '')])), ...want };
+      const id = newTenureId(storeId, i + 1);
+      ops.push(id ? { col: 'tenures', id, data } : { col: 'tenures', data });
+      return;
+    }
+    const o = origById[t.id] || {};
+    const data = {};
+    for (const k of T_FIELDS) if (k in t && t[k] !== o[k]) data[k] = t[k];
+    for (const [k, v] of Object.entries(want)) if ((o[k] ?? '') !== v) data[k] = v;
+    if (Object.keys(data).length) ops.push({ col: 'tenures', id: t.id, data });
+  });
+  const last = sorted[sorted.length - 1];
+  if (last) {
+    const sd = { currentOwner: last.owner || '', bizName: last.bizName || '', bizNo: last.bizNo || '' };
+    if (Object.entries(sd).some(([k, v]) => (store[k] || '') !== v)) ops.push({ col: 'stores', id: storeId, data: sd });
+  }
+  return ops;
+}
+const origMap = storeId => Object.fromEntries(tenuresOf(storeId).map(t => [t.id, t]));
+const changeEvent = (storeId, date) => state.events.find(e => e.storeId === storeId && CHANGE_REASONS.includes(e.type) && e.date === date);
+
+export async function addTenure(storeId, f) {
+  const cur = tenuresOf(storeId);
+  if (cur.some(t => t.startDate === f.startDate)) throw new Error('같은 시작일의 차수가 이미 있습니다');
+  const ops = relinkOps(storeId, [...cur, { _new: true, ...f }], origMap(storeId));
+  if (CHANGE_REASONS.includes(f.startReason)) {
+    const prev = cur.filter(t => (t.startDate || '') < f.startDate).sort((a, b) => a.startDate.localeCompare(b.startDate)).pop();
+    ops.push(ev(storeId, f.startDate, '명의변경', prev?.owner || '', f.owner, f.note || '', f.fee ?? null));
+  }
+  await commit(ops, '운영차수 추가');
+}
+
+export async function editTenure(storeId, tid, f) {
+  const cur = tenuresOf(storeId), old = cur.find(t => t.id === tid);
+  if (cur.some(t => t.id !== tid && t.startDate === f.startDate)) throw new Error('같은 시작일의 차수가 이미 있습니다');
+  const ops = relinkOps(storeId, cur.map(t => t.id === tid ? { ...t, ...f } : t), origMap(storeId));
+  const e = changeEvent(storeId, old.startDate);
+  if (e && (e.date !== f.startDate || e.after !== f.owner)) ops.push({ col: 'events', id: e.id, data: { date: f.startDate, after: f.owner } });
+  await commit(ops, '운영차수 수정');
+}
+
+// 차수 삭제 (마지막 차수면 = 명의변경 취소 → 이전 점주가 현 점주로 복원)
+export async function deleteTenure(storeId, tid) {
+  const cur = tenuresOf(storeId), old = cur.find(t => t.id === tid);
+  if (cur.length <= 1) throw new Error('차수가 하나뿐이라 삭제할 수 없습니다');
+  const ops = [{ col: 'tenures', id: tid, del: true }, ...relinkOps(storeId, cur.filter(t => t.id !== tid), origMap(storeId))];
+  const e = changeEvent(storeId, old.startDate);
+  if (e) ops.push({ col: 'events', id: e.id, del: true });
+  await commit(ops, '운영차수 삭제');
+}
+
 export async function changeOwner(storeId, f) {
   const prev = lastTenure(storeId);
   const seq = (prev?.seq || 0) + 1;
   const ops = [];
   if (prev) ops.push({ col: 'tenures', id: prev.id, data: { endDate: addDays(f.date, -1), endReason: '명의변경' } });
-  ops.push({ col: 'tenures', id: seqId(storeId, seq), data: { storeId, seq, owner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '', startDate: f.date, endDate: '', startReason: f.reason || '명의변경', endReason: '', fee: f.fee ?? null, deposit: f.deposit ?? null, depositHandling: f.depositHandling || '', note: f.note || '' } });
+  const nid = newTenureId(storeId, seq);
+  ops.push({ col: 'tenures', ...(nid ? { id: nid } : {}), data: { storeId, seq, owner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '', startDate: f.date, endDate: '', startReason: f.reason || '명의변경', endReason: '', fee: f.fee ?? null, deposit: f.deposit ?? null, depositHandling: f.depositHandling || '', note: f.note || '' } });
   ops.push({ col: 'stores', id: storeId, data: { currentOwner: f.owner, bizName: f.bizName || '', bizNo: f.bizNo || '' } });
   ops.push(ev(storeId, f.date, '명의변경', prev?.owner || '', f.owner, f.note || '', f.fee ?? null));
   await commit(ops, '명의변경');
