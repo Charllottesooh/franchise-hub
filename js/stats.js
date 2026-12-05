@@ -26,8 +26,28 @@ function isCountedOwnerChange(e, s) {
   return true;
 }
 
+// 명의변경 = 운영차수 중 시작사유가 명의변경·양도양수·상속인 차수 (운영차수를 원본으로 사용)
+export const OWNER_CHANGE_REASONS = ['명의변경', '양도양수', '상속'];
+export function ownerChangesFromTenures(tenures, byId, start, end) {
+  const out = [];
+  const by = {};
+  for (const t of tenures) if (byId[t.storeId]) (by[t.storeId] ||= []).push(t);
+  for (const [sid, list] of Object.entries(by)) {
+    list.sort((a, b) => (a.seq || 0) - (b.seq || 0));
+    list.forEach((t, i) => {
+      if (!OWNER_CHANGE_REASONS.includes(t.startReason) || !t.startDate || t.startDate < start || t.startDate > end) return;
+      const s = byId[sid];
+      // 휴점 후 기산일을 재설정한 명의변경은 '신규'로 보므로 제외
+      if (s.baseDate && s.firstContractDate && s.baseDate !== s.firstContractDate && t.startDate === s.baseDate) return;
+      out.push({ storeId: sid, date: t.startDate, type: t.startReason, before: list[i - 1]?.owner || '', after: t.owner || '', note: t.note || '', seq: t.seq });
+    });
+  }
+  return out;
+}
+
 // all=true: 정보공개서 공개구분과 관계없이 모든 가맹점(직영점 제외)
-export function movement(stores, events, y, q = 0, all = false) {
+// tenures를 주면 명의변경을 운영차수 기준으로 셈 (changesEv: 변경이력 기준, 비교용)
+export function movement(stores, events, y, q = 0, all = false, tenures = null) {
   const { start, end } = periodRange(y, q);
   const pub = stores.filter(all ? (s => (s.storeType || '가맹점') === '가맹점') : isPublic);
   const before = addDays(start, -1);
@@ -38,8 +58,9 @@ export function movement(stores, events, y, q = 0, all = false) {
   const closed = pub.filter(s => s.closeDate && s.closeDate >= start && s.closeDate <= end);
   const ended = closed.filter(s => closeType(s) === '계약종료');
   const terminated = closed.filter(s => closeType(s) === '계약해지');
-  const changes = events.filter(e => byId[e.storeId] && e.date >= start && e.date <= end && isCountedOwnerChange(e, byId[e.storeId]));
-  return { opening, newOnes, ended, terminated, changes, closing,
+  const changesEv = events.filter(e => byId[e.storeId] && e.date >= start && e.date <= end && isCountedOwnerChange(e, byId[e.storeId]));
+  const changes = tenures ? ownerChangesFromTenures(tenures, byId, start, end) : changesEv;
+  return { opening, newOnes, ended, terminated, changes, changesEv, closing,
     check: opening.length + newOnes.length - ended.length - terminated.length === closing.length };
 }
 

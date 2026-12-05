@@ -25,7 +25,7 @@ export function renderDisclosure(view) {
   const thisYear = new Date().getFullYear();
   const years = []; for (let y = thisYear; y >= 2023; y--) years.push(y);
   const unit = D.q ? '분기' : '연도';
-  const mv = P.map(p => movement(state.stores, state.events, p.y, p.q));
+  const mv = P.map(p => movement(state.stores, state.events, p.y, p.q, false, state.tenures));
   const rc = P.map(p => regionCounts(state.stores, p.end));
   const cur = mv[2], curP = P[2];
   const ad = avgDays(state.stores, state.suspensions, curP.end);
@@ -54,7 +54,7 @@ export function renderDisclosure(view) {
     <div class="tbl-wrap"><table><thead><tr><th>기간</th><th class="num">기간 초</th><th class="num">신규 개점</th><th class="num">계약 종료</th><th class="num">계약 해지</th><th class="num">명의 변경</th><th class="num">기간 말</th><th>검증</th></tr></thead>
     <tbody>${P.map((p, i) => `<tr><td><b>${esc(p.label)}</b></td><td class="num">${mv[i].opening.length}</td><td class="num">${mv[i].newOnes.length}</td><td class="num">${mv[i].ended.length}</td><td class="num">${mv[i].terminated.length}</td><td class="num">${mv[i].changes.length}</td><td class="num"><b>${mv[i].closing.length}</b></td>
       <td>${mv[i].check ? '<span class="ok-t">일치</span>' : '<span class="bad-t">불일치</span>'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="note" style="margin-top:10px">검증: 기간 초 + 신규 − 종료 − 해지 = 기간 말. 휴점 후 기산일을 재설정한 명의변경은 신규로 보고 명의변경에서 뺍니다.</p>
+    <p class="note" style="margin-top:10px">검증: 기간 초 + 신규 − 종료 − 해지 = 기간 말. 명의변경은 운영차수(시작사유 명의변경·양도양수·상속) 기준이며, 휴점 후 기산일을 재설정한 명의변경은 신규로 보고 명의변경에서 뺍니다.</p>
   </div>
 
   <div class="card"><h2>지역별 가맹점 수 <span class="cnt">정보공개서 Ⅱ-4 · 각 기간 말 기준</span></h2>

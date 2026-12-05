@@ -200,7 +200,7 @@ async function openBizMatch() {
 const YV = { y: new Date().getFullYear(), all: false, open: '' };
 function renderYear() {
   const el = $('#yearBox'); if (!el) return;
-  const m = movement(state.stores, state.events, YV.y, 0, YV.all);
+  const m = movement(state.stores, state.events, YV.y, 0, YV.all, state.tenures);
   const closed = [...m.ended, ...m.terminated];
   const byId = Object.fromEntries(state.stores.map(s => [s.id, s]));
   const cur = YV.y === new Date().getFullYear();
@@ -208,7 +208,7 @@ function renderYear() {
   const box = (k, label, n, sub) => `<div class="kpi click ${YV.open === k ? 'accent' : ''}" data-yk="${k}" style="cursor:pointer"><span>${label}</span><b>${n}</b><small>${sub}</small></div>`;
   const storeRows = list => list.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(s => `<tr class="click" data-id="${esc(s.id)}"><td class="id">${esc(s.id)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.region)}</td><td>${esc(s.currentOwner)}</td><td>${esc(s.firstContractDate)}</td><td>${esc(s.closeDate)}</td><td>${s.closeDate ? esc(closeType(s)) : ''}</td></tr>`).join('');
   let detail = '';
-  if (YV.open === 'changes') detail = `<table><thead><tr><th>일자</th><th>점포ID</th><th>점포명</th><th>변경 전</th><th>변경 후</th><th>비고</th></tr></thead><tbody>${m.changes.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(e => `<tr class="click" data-id="${esc(e.storeId)}"><td>${esc(e.date)}</td><td class="id">${esc(e.storeId)}</td><td><b>${esc(byId[e.storeId]?.name || '')}</b></td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td style="white-space:normal">${esc(e.note)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">없음</td></tr>'}</tbody></table>`;
+  if (YV.open === 'changes') detail = `<table><thead><tr><th>일자</th><th>점포ID</th><th>점포명</th><th>구분</th><th>변경 전</th><th>변경 후</th><th>비고</th></tr></thead><tbody>${m.changes.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(e => `<tr class="click" data-id="${esc(e.storeId)}"><td>${esc(e.date)}</td><td class="id">${esc(e.storeId)}</td><td><b>${esc(byId[e.storeId]?.name || '')}</b></td><td>${esc(e.type)}</td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td style="white-space:normal">${esc(e.note)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">없음</td></tr>'}</tbody></table>`;
   else if (YV.open) { const list = { opening: m.opening, closing: m.closing, newOnes: m.newOnes, closed }[YV.open];
     detail = `<table><thead><tr><th>점포ID</th><th>점포명</th><th>지역</th><th>현 점주</th><th>최초계약일</th><th>폐점일</th><th>종료구분</th></tr></thead><tbody>${storeRows(list) || '<tr><td colspan="7" class="empty">없음</td></tr>'}</tbody></table>`; }
   el.innerHTML = `<div class="card"><h2>연도별 현황
@@ -218,7 +218,7 @@ function renderYear() {
     <div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:8px">
       ${box('opening', '연초 가맹점수', m.opening.length, `${YV.y - 1}-12-31 영업 중`)}
       ${box('newOnes', '신규 매장', m.newOnes.length, '최초계약일 기준')}
-      ${box('changes', '명의변경', m.changes.length, '변경이력 기준')}
+      ${box('changes', '명의변경', m.changes.length, m.changes.length === m.changesEv.length ? '운영차수 기준' : `운영차수 기준 · <span style="color:#d42020">변경이력 ${m.changesEv.length}건과 다름</span>`)}
       ${box('closed', '폐점 가맹점', closed.length, `계약종료 ${m.ended.length} · 계약해지 ${m.terminated.length}`)}
       ${box('closing', '총 가맹점수 (연말)', m.closing.length, cur ? `${YV.y}-12-31 기준 · 현재 입력분` : `${YV.y}-12-31 영업 중`)}
     </div>
