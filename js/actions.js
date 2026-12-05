@@ -119,6 +119,16 @@ export async function deleteTenure(storeId, tid) {
   await commit(ops, '운영차수 삭제');
 }
 
+// 점포 하나의 운영차수 일괄 변경 → ops (명의변경 관리 화면 · 엑셀 정리용)
+// ch: { updates: {차수ID: {필드}}, adds: [{필드}], deletes: [차수ID] }
+export function tenureBatchOps(storeId, ch = {}) {
+  const del = new Set(ch.deletes || []);
+  const list = tenuresOf(storeId).filter(t => !del.has(t.id)).map(t => ch.updates?.[t.id] ? { ...t, ...ch.updates[t.id] } : t)
+    .concat((ch.adds || []).map(a => ({ _new: true, ...a })));
+  return [...[...del].map(id => ({ col: 'tenures', id, del: true })), ...relinkOps(storeId, list, origMap(storeId))];
+}
+export const relinkStoreOps = storeId => relinkOps(storeId, tenuresOf(storeId), origMap(storeId));
+
 export async function changeOwner(storeId, f) {
   const prev = lastTenure(storeId);
   const seq = (prev?.seq || 0) + 1;

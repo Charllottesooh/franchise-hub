@@ -3,6 +3,7 @@ import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
 import { listSijaeStores } from './sijae.js';
 import { movement, closeType } from './stats.js';
+import { renderOwners } from './owners.js';
 import { renderSales, refreshSales } from './sales.js';
 import { renderRuns, renderRun } from './runs.js';
 import { renderMarginList, renderMargin } from './margin.js';
@@ -96,12 +97,14 @@ function render(fromData = false) {
   if (fromData && key === routeKey && ['contracts', 'inspections', 'trainings', 'ad', 'ads'].includes(page) && ((document.activeElement?.type === 'text') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'margin' && ((document.activeElement?.type === 'text' || document.activeElement?.type === 'search') || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && (page === 'sales' || page === 'run') && ((view.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') || !$('#modal').classList.contains('hidden'))) return;
-  if (fromData && key === routeKey && page === 'list') { renderListBody(); return; }
+  if (fromData && key === routeKey && page === 'list') { renderYear(); renderListBody(); return; }
+  if (fromData && key === routeKey && page === 'owners' && (document.querySelector('#oPrev')?.innerHTML || !$('#modal').classList.contains('hidden'))) return;
   if (fromData && key === routeKey && page === 'sales') { refreshSales(); return; }
   routeKey = key;
   if (page === 'store') renderStore(decodeURIComponent(arg));
   else if (page === 'import') renderImport();
   else if (page === 'audit') renderAudit();
+  else if (page === 'owners') renderOwners(view, toast);
   else if (page === 'disclosure') renderDisclosure(view);
   else if (page === 'sales') renderSales(view, toast);
   else if (page === 'runs') renderRuns(view, toast);
