@@ -26,6 +26,7 @@ window.closeModal = closeModal;
 // 필드 스펙 → 폼 HTML. spec: [key, label, type, opts]
 function formHtml(title, spec, values = {}, submitLabel = '저장') {
   const f = spec.map(([k, label, type = 'text', opts = {}]) => {
+    if (type === 'sep') return '<div class="full sep"></div>';
     const v = values[k] ?? '';
     let input;
     if (type === 'select') input = `<select name="${k}">${(opts.blank ? ['<option value=""></option>'] : []).concat(opts.items.map(i => `<option ${String(i) === String(v) ? 'selected' : ''}>${esc(i)}</option>`)).join('')}</select>`;
@@ -33,12 +34,12 @@ function formHtml(title, spec, values = {}, submitLabel = '저장') {
     else input = `<input name="${k}" type="${type}" value="${esc(v)}" ${opts.required ? 'required' : ''} ${type === 'number' ? 'step="any"' : ''}>`;
     return `<div class="${opts.full ? 'full' : ''}"><label>${label}${opts.required ? ' *' : ''}</label>${input}${opts.hint ? `<div class="hint">${opts.hint}</div>` : ''}</div>`;
   }).join('');
-  return `<h3>${title}</h3><form id="mform"><div class="grid">${f}</div>
+  return `<h3>${title}</h3><form id="mform"><div class="grid${spec.some(x => x[2] === 'sep') ? ' g3' : ''}">${f}</div>
     <div class="actions"><button type="button" class="btn" onclick="closeModal()">취소</button><button class="btn primary" type="submit">${submitLabel}</button></div></form>`;
 }
 function readForm(spec) {
   const fd = new FormData($('#mform')); const o = {};
-  for (const [k, , type] of spec) { const v = (fd.get(k) ?? '').toString().trim(); o[k] = type === 'number' ? (k === 'area' ? r2(toNum(v)) : toNum(v)) : type === 'date' ? toYMD(v) : v; }
+  for (const [k, , type] of spec) { if (type === 'sep') continue; const v = (fd.get(k) ?? '').toString().trim(); o[k] = type === 'number' ? (k === 'area' ? r2(toNum(v)) : toNum(v)) : type === 'date' ? toYMD(v) : v; }
   return o;
 }
 function bindForm(spec, handler) {
@@ -348,12 +349,15 @@ function renderStore(id) {
         <dl class="kv"><dt>최초계약일</dt><dd>${esc(s.firstContractDate) || '-'}</dd>
           <dt>영업기산일</dt><dd>${esc(s.baseDate) || '-'} <div class="hint">${esc(s.baseDateNote)}</div></dd>
           <dt>폐점일</dt><dd>${esc(s.closeDate) || '-'}</dd></dl></div>
-      ${s.closeDate ? `<div class="card"><h2>폐점 정산<button class="btn small no-print" id="bClosure" style="margin-left:auto">수정</button></h2><dl class="kv">
-        <dt>최종거래일</dt><dd>${esc(cl.lastDealDate) || '-'}</dd><dt>최종 미수금</dt><dd>${fmt(cl.unpaid) || '-'}</dd>
-        <dt>보증금</dt><dd>${fmt(cl.deposit) || '-'}</dd><dt>상계금액</dt><dd>${fmt(cl.offsetAmount) || '-'}</dd>
-        <dt>반환</dt><dd>${fmt(cl.returnAmount) || '-'} ${cl.returnDate ? `<span class="muted">(${esc(cl.returnDate)})</span>` : ''}</dd>
-        <dt>잔여 미수금</dt><dd><b>${fmt(cl.unpaidRemain) || '-'}</b></dd><dt>위약금</dt><dd>${fmt(cl.penalty) || '-'}</dd>
-        <dt>폐점사유</dt><dd>${esc(cl.reason) || '-'}</dd></dl></div>` : ''}
+      ${s.closeDate ? `<div class="card"><h2>폐점 정산<button class="btn small no-print" id="bClosure" style="margin-left:auto">수정</button></h2><div class="cl-grid">
+        <div><span>종료 구분</span><b>${esc(cl.endType) || '-'}</b></div><div><span>최종거래일</span><b>${esc(cl.lastDealDate) || '-'}</b></div><div><span>최종 미수금</span><b>${fmt(cl.unpaid) || '-'}</b></div>
+        <div class="sep"></div>
+        <div><span>보증금액</span><b>${fmt(cl.deposit) || '-'}</b></div><div><span>상계일자</span><b>${esc(cl.offsetDate) || '-'}</b></div><div><span>상계금액</span><b>${fmt(cl.offsetAmount) || '-'}</b></div>
+        <div class="sep"></div>
+        <div><span>반환금액</span><b>${fmt(cl.returnAmount) || '-'}</b></div><div><span>반환일자</span><b>${esc(cl.returnDate) || '-'}</b></div><div><span>잔여 미수금</span><b>${fmt(cl.unpaidRemain) || '-'}</b></div>
+        <div class="sep"></div>
+        <div class="full"><span>폐점사유</span><b>${esc(cl.reason) || '-'}</b></div>${cl.note ? `<div class="full"><span>비고</span><b style="white-space:pre-wrap">${esc(cl.note)}</b></div>` : ''}
+      </div></div>` : ''}
     <div class="card"><h2>지원 이력 <span class="cnt">${sup.length}건${sup.length ? ' · 합계 ' + fmt(sup.reduce((a, x) => a + (Number(x.amount) || 0), 0)) + '원' : ''}</span><button class="btn small no-print" id="bSupAdd" style="margin-left:auto">추가</button></h2>
       ${sup.length ? `<div class="tbl-wrap"><table><thead><tr><th>일자</th><th>구분</th><th>내용(품목·수량)</th><th class="num">금액(원)</th><th>비고</th><th class="no-print"></th></tr></thead><tbody>
         ${sup.map(x => `<tr><td>${esc(x.date) || '-'}</td><td><b>${esc(x.type)}</b></td><td style="white-space:normal;min-width:120px">${esc(x.item)}</td><td class="num">${fmt(x.amount) || '-'}</td><td style="white-space:normal;min-width:140px">${esc(x.note)}</td>
@@ -409,16 +413,17 @@ function renderStore(id) {
     openModal(formHtml(`휴점 등록 — ${esc(s.name)}`, spec)); bindForm(spec, f => A.addSuspension(id, f));
   };
   $('#bClose').onclick = () => {
-    const spec = [['date', '폐점일 (영업 종료일)', 'date', { required: true }], ['endType', '종료 구분 (정보공개서)', 'select', { items: ['계약해지', '계약종료'], hint: '계약종료: 계약기간 만료로 종료 / 계약해지: 기간 중 해지·폐점' }],
-      ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['offsetAmount', '상계금액(원)', 'number'],
-      ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
+    const spec = [['date', '폐점일 (영업 종료일)', 'date', { required: true }], ['-', '', 'sep'],
+      ['endType', '종료 구분 (정보공개서)', 'select', { items: ['계약해지', '계약종료'], hint: '계약종료: 계약기간 만료 / 계약해지: 기간 중 해지·폐점' }], ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['-', '', 'sep'],
+      ['deposit', '보증금액(원)', 'number'], ['offsetDate', '상계일자', 'date'], ['offsetAmount', '상계금액(원)', 'number'], ['-', '', 'sep'],
+      ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일자', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['-', '', 'sep'],
       ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
     openModal(formHtml(`폐점 처리 — ${esc(s.name)}`, spec, { ...(s.closure || {}), date: s.closeDate }, s.closeDate ? '수정 저장' : '저장')); bindForm(spec, f => A.closeStore(id, f, today()));
   };
   if ($('#bClosure')) $('#bClosure').onclick = () => {
-    const spec = [['endType', '종료 구분 (정보공개서)', 'select', { items: ['계약해지', '계약종료'] }],
-      ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['deposit', '보증금(원)', 'number'], ['offsetAmount', '상계금액(원)', 'number'],
-      ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['penalty', '위약금(원)', 'number'],
+    const spec = [['endType', '종료 구분 (정보공개서)', 'select', { items: ['계약해지', '계약종료'], hint: '계약종료: 계약기간 만료 / 계약해지: 기간 중 해지·폐점' }], ['lastDealDate', '최종거래일', 'date'], ['unpaid', '최종 미수금(원)', 'number'], ['-', '', 'sep'],
+      ['deposit', '보증금액(원)', 'number'], ['offsetDate', '상계일자', 'date'], ['offsetAmount', '상계금액(원)', 'number'], ['-', '', 'sep'],
+      ['returnAmount', '반환금액(원)', 'number'], ['returnDate', '반환일자', 'date'], ['unpaidRemain', '잔여 미수금(원)', 'number'], ['-', '', 'sep'],
       ['reason', '폐점사유', 'text', { full: true }], ['note', '비고', 'textarea', { full: true }]];
     openModal(formHtml(`폐점 정산 수정 — ${esc(s.name)}`, spec, s.closure || {}, '수정 저장'));
     bindForm(spec, f => A.updateRecord('stores', id, { closure: { ...(s.closure || {}), ...f } }));

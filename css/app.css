@@ -142,6 +142,13 @@ tr.click:hover td{background:#FFF8F9}
 .modal-box h3{margin:0 0 18px;font-size:18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px 16px}
 .grid .full{grid-column:1/-1}
+.grid.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid .sep{height:0;border-top:1px solid var(--bd);margin:2px 0}
+.cl-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.cl-grid>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cl-grid span{color:var(--mu);font-size:12px}.cl-grid b{font-weight:500}
+.cl-grid .sep,.cl-grid .full{grid-column:1/-1}.cl-grid .sep{border-top:1px solid var(--bd);margin:0}
+@media (max-width:640px){.grid.g3,.cl-grid{grid-template-columns:1fr}}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:22px;padding-top:16px;border-top:1px solid var(--bd2)}
 .toast{position:fixed;bottom:28px;left:50%;transform:translate(-50%,8px);background:#1F2329;color:#fff;padding:11px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none;z-index:60;font-weight:500}
 .toast.show{opacity:1;transform:translate(-50%,0)}
