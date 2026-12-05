@@ -2,6 +2,7 @@ import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCrea
 import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
 import { listSijaeStores } from './sijae.js';
+import { movement, closeType } from './stats.js';
 import { renderSales, refreshSales } from './sales.js';
 import { renderRuns, renderRun } from './runs.js';
 import { renderMarginList, renderMargin } from './margin.js';
@@ -195,6 +196,40 @@ async function openBizMatch() {
   };
 }
 
+/* ---------- 연도별 현황 (점포 목록 상단) ---------- */
+const YV = { y: new Date().getFullYear(), all: true, open: '' };
+function renderYear() {
+  const el = $('#yearBox'); if (!el) return;
+  const m = movement(state.stores, state.events, YV.y, 0, YV.all);
+  const closed = [...m.ended, ...m.terminated];
+  const byId = Object.fromEntries(state.stores.map(s => [s.id, s]));
+  const cur = YV.y === new Date().getFullYear();
+  const years = []; for (let y = new Date().getFullYear() + 1; y >= 2005; y--) years.push(y);
+  const box = (k, label, n, sub) => `<div class="kpi click ${YV.open === k ? 'accent' : ''}" data-yk="${k}" style="cursor:pointer"><span>${label}</span><b>${n}</b><small>${sub}</small></div>`;
+  const storeRows = list => list.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(s => `<tr class="click" data-id="${esc(s.id)}"><td class="id">${esc(s.id)}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.region)}</td><td>${esc(s.currentOwner)}</td><td>${esc(s.firstContractDate)}</td><td>${esc(s.closeDate)}</td><td>${s.closeDate ? esc(closeType(s)) : ''}</td></tr>`).join('');
+  let detail = '';
+  if (YV.open === 'changes') detail = `<table><thead><tr><th>일자</th><th>점포ID</th><th>점포명</th><th>변경 전</th><th>변경 후</th><th>비고</th></tr></thead><tbody>${m.changes.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(e => `<tr class="click" data-id="${esc(e.storeId)}"><td>${esc(e.date)}</td><td class="id">${esc(e.storeId)}</td><td><b>${esc(byId[e.storeId]?.name || '')}</b></td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td style="white-space:normal">${esc(e.note)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">없음</td></tr>'}</tbody></table>`;
+  else if (YV.open) { const list = { opening: m.opening, closing: m.closing, newOnes: m.newOnes, closed }[YV.open];
+    detail = `<table><thead><tr><th>점포ID</th><th>점포명</th><th>지역</th><th>현 점주</th><th>최초계약일</th><th>폐점일</th><th>종료구분</th></tr></thead><tbody>${storeRows(list) || '<tr><td colspan="7" class="empty">없음</td></tr>'}</tbody></table>`; }
+  el.innerHTML = `<div class="card"><h2>연도별 현황
+      <select id="yv_y" style="width:auto;margin-left:8px">${years.map(y => `<option ${y === YV.y ? 'selected' : ''}>${y}</option>`).join('')}</select>
+      <select id="yv_all" style="width:auto">${[['1', '전체 가맹점'], ['0', '정보공개서 공개 대상만']].map(([v, l]) => `<option value="${v}" ${(YV.all ? '1' : '0') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <span class="cnt">직영점 제외 · 숫자를 누르면 해당 점포 목록</span></h2>
+    <div class="kpis" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:8px">
+      ${box('opening', '연초 가맹점수', m.opening.length, `${YV.y - 1}-12-31 영업 중`)}
+      ${box('newOnes', '신규 매장', m.newOnes.length, '최초계약일 기준')}
+      ${box('changes', '명의변경', m.changes.length, '변경이력 기준')}
+      ${box('closed', '폐점 가맹점', closed.length, `계약종료 ${m.ended.length} · 계약해지 ${m.terminated.length}`)}
+      ${box('closing', '총 가맹점수 (연말)', m.closing.length, cur ? `${YV.y}-12-31 기준 · 현재 입력분` : `${YV.y}-12-31 영업 중`)}
+    </div>
+    <p class="hint">연초 ${m.opening.length} + 신규 ${m.newOnes.length} − 폐점 ${closed.length} = ${m.opening.length + m.newOnes.length - closed.length} ${m.check ? '<span class="ok-t">✓ 연말과 일치</span>' : `<span class="bad-t">✗ 연말 ${m.closing.length}과 불일치 (계약일·폐점일 누락 점포 확인 필요)</span>`}</p>
+    ${detail ? `<div class="tbl-wrap" style="max-height:360px;overflow:auto;margin-top:8px">${detail}</div>` : ''}</div>`;
+  $('#yv_y').onchange = e => { YV.y = +e.target.value; renderYear(); };
+  $('#yv_all').onchange = e => { YV.all = e.target.value === '1'; renderYear(); };
+  el.querySelectorAll('[data-yk]').forEach(b => b.onclick = () => { YV.open = YV.open === b.dataset.yk ? '' : b.dataset.yk; renderYear(); });
+  el.querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => { location.hash = '#/store/' + encodeURIComponent(tr.dataset.id); });
+}
+
 function renderList() {
   const opt = (items, v) => `<option value="">전체</option>` + items.map(i => `<option ${i === v ? 'selected' : ''}>${i}</option>`).join('');
   view.innerHTML = `
@@ -202,6 +237,7 @@ function renderList() {
     <div><h1>점포 목록</h1><div class="sub">점포를 누르면 상세 정보와 이력을 볼 수 있습니다</div></div>
     <div class="acts no-print"><button id="bizMatch" class="btn">사업자번호 매치(매출시재)</button><button id="xls" class="btn">엑셀 다운로드</button><button class="btn" onclick="window.print()">인쇄</button><button id="newStore" class="btn primary">+ 신규 점포 등록</button></div>
   </div>
+  <div id="yearBox"></div>
   <div id="kpis"></div>
   <div class="filters no-print">
     <div class="frow">
@@ -232,6 +268,7 @@ function renderList() {
   $('#newStore').addEventListener('click', newStoreForm);
   $('#bizMatch').onclick = openBizMatch;
   $('#xls').addEventListener('click', exportList);
+  renderYear();
   renderListBody();
 }
 

@@ -26,9 +26,10 @@ function isCountedOwnerChange(e, s) {
   return true;
 }
 
-export function movement(stores, events, y, q = 0) {
+// all=true: 정보공개서 공개구분과 관계없이 모든 가맹점(직영점 제외)
+export function movement(stores, events, y, q = 0, all = false) {
   const { start, end } = periodRange(y, q);
-  const pub = stores.filter(isPublic);
+  const pub = stores.filter(all ? (s => (s.storeType || '가맹점') === '가맹점') : isPublic);
   const before = addDays(start, -1);
   const byId = Object.fromEntries(pub.map(s => [s.id, s]));
   const opening = pub.filter(s => operatingAt(s, before));
