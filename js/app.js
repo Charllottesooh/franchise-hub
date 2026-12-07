@@ -284,7 +284,7 @@ function renderListBody() {
   const op = rows.filter(r => r.days !== null);
   const pub = op.filter(r => r.disclosure === '공개');
   const avg = pub.length ? pub.reduce((a, r) => a + r.days, 0) / pub.length : 0;
-  $('#kpis').innerHTML = `<div class="kpis">
+  $('#kpis').innerHTML = `<div class="kpis one">
     <div class="kpi"><span>조회 점포</span><b>${rows.length}</b><small>필터 적용 결과</small></div>
     <div class="kpi"><span>기준일 영업 중</span><b>${op.length}</b><small>${F.ref}</small></div>
     <div class="kpi"><span>정보공개 대상</span><b>${pub.length}</b><small>제외 ${op.length - pub.length}곳</small></div>

@@ -211,3 +211,13 @@ tr.click:hover td{background:#FFF8F9}
 @media (max-width:1200px){.ykpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.ykpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ykpi{border-left:none;padding-left:4px}}
 @media print{.year-card{background:#fff;color:#000}.ykpi span,.ykpi small{color:#555}.ykpi{border-left-color:#ccc}}
+/* 점포 목록 조회 요약: 하나의 카드 + 검정 세로 구분선 */
+.kpis.one{gap:0;background:#fff;border:1px solid var(--bd);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.kpis.one .kpi{border:none;border-left:1px solid #111;border-radius:0;box-shadow:none;background:transparent;padding:14px 18px}
+.kpis.one .kpi:first-child{border-left:none}
+.kpis.one .kpi.accent{background:var(--pri);border-left-color:#111}
+.kpis.one .kpi span{font-size:14px;font-weight:600}
+.kpis.one .kpi small{font-size:14px}
+@media (max-width:1200px){.kpis.one .kpi:nth-child(3n+1){border-left:none}.kpis.one .kpi:nth-child(n+4){border-top:1px solid #111}}
+@media (max-width:640px){.kpis.one .kpi{border-left:none}.kpis.one .kpi:nth-child(2n){border-left:1px solid #111}.kpis.one .kpi:nth-child(n+3){border-top:1px solid #111}}
+@media print{.kpis.one .kpi{border-left-color:#999}}
