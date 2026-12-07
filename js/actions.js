@@ -190,6 +190,11 @@ export async function updateStore(storeId, patch) {
   if ('area' in patch && patch.area !== s.area) ops.push(ev(storeId, d, '면적변경', s.area ?? '', patch.area ?? ''));
   if ('name' in patch && patch.name !== s.name) ops.push(ev(storeId, d, '상호변경', s.name, patch.name));
   if ('address' in patch && patch.address !== s.address) ops.push(ev(storeId, d, '주소변경', s.address, patch.address));
+  // 현 점주·사업자명의 정정: 현재 운영차수에도 같이 반영 (명의변경 이력은 만들지 않음)
+  if (('currentOwner' in patch && patch.currentOwner !== (s.currentOwner || '')) || ('bizName' in patch && patch.bizName !== (s.bizName || '')) || ('bizNo' in patch && patch.bizNo !== (s.bizNo || ''))) {
+    const t = lastTenure(storeId);
+    if (t) ops.push({ col: 'tenures', id: t.id, data: { owner: patch.currentOwner ?? t.owner, bizName: patch.bizName ?? t.bizName ?? '', bizNo: patch.bizNo ?? t.bizNo ?? '' } });
+  }
   await commit(ops, '기본정보 수정');
 }
 

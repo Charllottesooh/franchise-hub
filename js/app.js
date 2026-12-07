@@ -554,7 +554,9 @@ function renderStore(id) {
 }
 
 function editStoreForm(s) {
-  const spec = [['name', '점포명', 'text', { required: true }], ['address', '주소', 'text', { full: true }], ['region', '지역', 'select', { items: REGIONS, blank: true }],
+  const spec = [['name', '점포명', 'text', { required: true }],
+    ['currentOwner', '현 점주', 'text', { hint: '누락·오타 정정용. 점주가 실제로 바뀐 경우는 "명의변경" 버튼 사용' }], ['bizName', '사업자명의 (다를 때만)'],
+    ['address', '주소', 'text', { full: true }], ['region', '지역', 'select', { items: REGIONS, blank: true }],
     ['area', '면적(㎡)', 'number'], ['areaSource', '면적근거', 'select', { items: ['2025 정보공개서 목록', '영업신고증', '계약서', '추정', '변동관리 입력값'], blank: true }],
     ['firstContractDate', '최초계약일', 'date'], ['baseDate', '영업기산일', 'date', { hint: '보통 계약일. 휴점 후 재설정 시 자동 변경' }], ['baseDateNote', '기산일 근거'],
     ['openDate', '오픈일(내부)', 'date'], ['closeDate', '폐점일', 'date', { hint: '폐점 정산까지 입력하려면 "폐점 처리" 사용' }], ['status', '상태', 'select', { items: STATUSES }], ['storeType', '점포구분', 'select', { items: ['가맹점', '직영점'] }],
