@@ -282,13 +282,13 @@ function renderListBody() {
   const el = $('#listBody'); if (!el) return;
   const rows = filtered();
   const op = rows.filter(r => r.days !== null);
-  const pub = op.filter(r => r.disclosure === '공개');
+  const pub = op.filter(r => r.disclosure === '공개' && (r.storeType || '가맹점') === '가맹점');   // 정보공개서와 같은 기준 (직영점 제외)
   const avg = pub.length ? pub.reduce((a, r) => a + r.days, 0) / pub.length : 0;
   $('#kpis').innerHTML = `<div class="kpis one">
     <div class="kpi"><span>조회 점포</span><b>${rows.length}</b><small>필터 적용 결과</small></div>
     <div class="kpi"><span>기준일 영업 중</span><b>${op.length}</b><small>${F.ref}</small></div>
     <div class="kpi"><span>정보공개 대상</span><b>${pub.length}</b><small>제외 ${op.length - pub.length}곳</small></div>
-    <div class="kpi accent"><span>평균 영업일수 (공개 대상)</span><b>${fmt(Math.round(avg * 10) / 10)}일</b><small>약 ${Math.floor(avg / 30.4)}개월</small></div>
+    <div class="kpi accent"><span>평균 영업일수 (공개 대상)</span><b>${fmt(Math.round(avg * 10) / 10)}일</b><small>산정 ${pub.length}곳 · 약 ${Math.floor(avg / 30.4)}개월</small></div>
     <div class="kpi"><span>휴점</span><b>${rows.filter(r => r.status === '휴점').length}</b><small>현재 상태 기준</small></div>
     <div class="kpi"><span>폐점</span><b>${rows.filter(r => r.status === '폐점').length}</b><small>폐점예정 ${rows.filter(r => r.status === '폐점예정').length}곳</small></div>
   </div>`;
