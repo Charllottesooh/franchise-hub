@@ -16,6 +16,9 @@ onAuthStateChanged(auth, u => {
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>거래관리시스템 v4.0</title>
 
 <!-- PWA: 앱으로 설치 -->
@@ -219,9 +222,11 @@ tbody tr:last-child td{border-bottom:none}
     <button class="btn bgh" style="width:100%;justify-content:center;font-size:11px;color:var(--lt);border-color:#1e293b" onclick="doLogout()">로그아웃</button>
   </div>
 </div>
+<div id="mnavOverlay" class="no-print" onclick="closeSidebar()"></div>
 
 <div class="main">
   <div class="topbar">
+    <button type="button" class="mnav-toggle no-print" aria-label="메뉴" onclick="toggleSidebar()">☰</button>
     <div class="tbtl" id="ptitle">대시보드</div>
     <div class="tba">
       <span id="sync-status" style="font-size:11px;color:var(--mu)"></span>
@@ -450,8 +455,11 @@ function chkAlerts(){
 // ═══ NAVIGATION ═══
 const TITLES={dash:'대시보드',partners:'거래처관리',tx:'거래내역',pay:'지급내역',recv:'미수금현황',stats:'통계/차트',istat:'품목통계',stmt:'월별 명세서',taxinv:'세금계산서',alerts:'미수금알림',gsheets:'Google Sheets 연동',settings:'설정',pdetail:'거래처 상세'};
 
+function toggleSidebar(){ document.body.classList.toggle('snav-open'); }
+function closeSidebar(){ document.body.classList.remove('snav-open'); }
 function go(page,pid){
   PAGE=page;if(pid!==undefined)PF=pid;
+  closeSidebar();
   document.querySelectorAll('.ni').forEach(e=>e.classList.remove('active'));
   document.querySelector(`.ni[data-p="${page}"]`)?.classList.add('active');
   document.getElementById('ptitle').textContent=TITLES[page]||page;
@@ -1465,6 +1473,31 @@ bootApp();
 @media print {
   #ws-launcher { display: none !important; }
   body { padding-left: 0 !important; }
+}
+
+/* ===== 모바일 햄버거 토글 ===== */
+.mnav-toggle { display: none; background: none; border: none; font-size: 22px; line-height: 1; cursor: pointer; padding: 4px 8px; margin-right: 4px; color: inherit; }
+#mnavOverlay { display: none; }
+@media (max-width: 1023px) {
+  body { padding-left: 0 !important; }
+  .mnav-toggle { display: inline-block; }
+  .sidebar {
+    position: fixed !important; top: 0; left: 0; bottom: 0;
+    width: 230px !important; max-width: 82vw;
+    z-index: 10000; overflow-y: auto;
+    transform: translateX(-100%); transition: transform .25s ease;
+    box-shadow: 4px 0 24px rgba(0,0,0,.3);
+  }
+  body.snav-open .sidebar { transform: translateX(0); }
+  .sidebar .slogo h1, .sidebar .slogo span, .sidebar .ni span, .sidebar .nsec, .sidebar .sbot span { display: revert !important; }
+  body.snav-open #mnavOverlay { display: block; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.45); }
+  .main { width: 100% !important; }
+  .content { padding: 12px !important; }
+  .topbar { padding: 0 10px !important; }
+  .content table { min-width: 560px; }
+  .card, .ch + div, .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .g22, .g23, .g24 { grid-template-columns: 1fr !important; }
+  input, select, textarea { font-size: 16px !important; }
 }
 </style>
 
