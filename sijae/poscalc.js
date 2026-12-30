@@ -186,7 +186,7 @@ export const cardRows = r => [
   { label: '가맹점 입금', value: man(r.dep.total), note: `${r.dep.count}건` },
   { label: '미수금현황', value: man(r.ar.total), note: `전일보다 ${chg(r.ar.total - r.ar.prev)}` }];
 export function cardHtml(r) {
-  return `<div class="dr-card"><div class="dr-chead"><b>일일마감[콩자]</b><span>${r.date} (${dow(r.date)})</span></div>
+  return `<div class="dr-card"><div class="dr-chead"><b>매출[콩자]</b><span>${r.date} (${dow(r.date)})</span></div>
     ${cardRows(r).map(x => `<div class="dr-crow"><span>${x.label}</span><b>${x.value}</b><small>${x.note}</small></div>`).join('')}</div>`;
 }
 export function reportHtml(r) {
