@@ -1195,6 +1195,7 @@ const FB_CONFIG={
   appId:"1:933731022336:web:157b50bdfe104636ec8ae5"
 };
 const FB_DOC='erp/main';
+let fbLoadErr=null; // 클라우드를 읽지 못했으면 오류 (이때는 로컬 자료로 클라우드를 덮어쓰지 않음)
 let fbDb=null, fbReady=false, fbSaveTimer=null, fbBusy=false;
 
 function fbStatus(msg,color){
@@ -1206,14 +1207,17 @@ async function initFB(){
   try{
     const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
     const {getFirestore,doc,getDoc,setDoc}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
-    const app=initializeApp(FB_CONFIG);
+    const {getAuth}=await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
+    const app=initializeApp(FB_CONFIG,'myerp-readonly'); // 통합관리 화면과 로그인 공유
+    window._sjAuth=getAuth(app); // lock.js가 사용
+    await window._sjAuth.authStateReady();
     fbDb=getFirestore(app);
     window._fb={doc,getDoc,setDoc};
     fbReady=true;
     fbStatus('클라우드 연결됨','#0d9f6e');
     return true;
   }catch(e){
-    fbReady=false;
+    fbReady=false; fbLoadErr=e;
     fbStatus('클라우드 연결 실패(로컬만 사용)','#e02424');
     console.log('FB init error:',e);
     return false;
@@ -1231,7 +1235,12 @@ async function fbLoad(){
       if(d && d.payload){return JSON.parse(d.payload);}
     }
     return null;
-  }catch(e){console.log('FB load error:',e);return null;}
+  }catch(e){
+    console.log('FB load error:',e);
+    fbLoadErr=e; fbReady=false;
+    fbStatus('클라우드 읽기 실패','#e02424');
+    return null;
+  }
 }
 
 // 파이어베이스에 전체 DB 저장 (단일 문서, 통째로 — 부분삭제 손실 원천차단)
@@ -1297,11 +1306,16 @@ async function bootApp(){
       console.log('로컬이 최신(로컬',localCnt,'>클라우드',remoteCnt,') → 클라우드 갱신');
       fbSaveDebounced();
     }
+  }else if(fbLoadErr){
+    // 읽기 실패: 저장을 막고 안내 (예시 자료 생성·업로드 금지)
+    const w=document.createElement('div');w.className='no-print';w.id='fbWarn';
+    w.innerHTML=(fbLoadErr.code==='permission-denied'?'본인 계정이 연결되지 않아 클라우드 자료를 불러오지 못했습니다.':'클라우드 자료를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해주세요.')+' 지금 보이는 것은 이 브라우저에 남아 있던 자료이며, <b>입력해도 클라우드에 저장되지 않습니다.</b>';
+    document.querySelector('.main').prepend(w);
   }else{
     // 클라우드에 데이터 없음 → 현재 로컬을 최초 업로드
     if(localCnt>0)fbSaveDebounced();
   }
-  seed();
+  if(!fbLoadErr)seed();
   go("dash");
   chkAlerts();
   autoExcelBackup();  // 하루 1회 엑셀 자동백업
@@ -1310,6 +1324,22 @@ bootApp();
 </script>
 
 
+<!-- 매입관리 DB 본인 계정 연결·잠금 안내 -->
+<style>
+#dbLock,#fbWarn{flex-shrink:0;font-size:13px;line-height:1.7;word-break:keep-all;color:#1F334D}
+#fbWarn{padding:10px 18px;background:#C83232;color:#fff}
+#dbLock>div{padding:12px 18px;background:#EEF3FA;border-left:4px solid #2364C8;max-height:55vh;overflow:auto}
+#dbLock>.dr-warn{background:#FDF1F1;border-color:#C83232}
+#dbLock form{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
+#dbLock input{padding:9px 12px;border:1px solid #D9DFE8;border-radius:6px;font-size:13px;min-width:200px}
+#dbLock button{padding:9px 18px;border:0;border-radius:6px;background:#2364C8;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+#dbLock button.sub{background:#fff;color:#1F334D;border:1px solid #D9DFE8}#dbLock button:disabled{opacity:.5}
+#dbLock .dr-red{color:#C83232}
+#dbLock pre{font:12px/1.6 Consolas,monospace;background:#fff;border:1px solid #D9DFE8;padding:12px;margin:10px 0;overflow-x:auto;white-space:pre}
+@media print{#dbLock,#fbWarn{display:none}}
+</style>
+<script>window.DBLOCK={name:'매입관리',done:'myerp_dbLocked',host:'.main',col:'erp'};</script>
+<script type="module" src="../sijae/lock.js?v=20261230d"></script>
 <script>window.WS_CURRENT_APP="purchase";</script>
 <!-- ===== Workspace Sidebar (PC only, hidden on mobile) ===== -->
 <style id="ws-launcher-style">
