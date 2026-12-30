@@ -5,7 +5,7 @@ import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, query, where, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import * as C from './poscalc.js?v=20261230';
+import * as C from './poscalc.js?v=20261230b';
 
 const { esc, won, num, addDays, dow, md } = C;
 const $ = s => document.querySelector(s);
@@ -16,6 +16,17 @@ const M = { ready: null, stores: [], posMonthly: [], alias: {}, liquor: { add: [
 const V = { tab: 'date', from: '', to: '', q: '', noLiquor: true, rows: [] };
 let D = '', lastReport = null;
 
+// 일일마감 보고 서버: 앱과 분리된 보고서 페이지를 만들고 카카오톡으로 보냄
+const REPORT_URL = 'https://daily-closing-cui2vf7zcq-du.a.run.app';
+async function callServer(path, body) {
+  let r;
+  try {
+    r = await fetch(REPORT_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await auth.currentUser.getIdToken()}` }, body: JSON.stringify(body) });
+  } catch { throw new Error('보고 서버에 연결하지 못했습니다. 서버 배포가 끝났는지 확인해주세요'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `보고 서버 오류 ${r.status}`);
+  return d;
+}
 const yesterday = () => addDays(C.ymd(new Date()), -1);
 
 /* ---------- 데이터 ---------- */
@@ -258,23 +269,44 @@ function renderCheck(r) {
   const item = (ok, t, s) => `<div class="dr-ck ${ok ? 'ok' : 'no'}"><b>${ok ? '✓' : '!'} ${t}</b><span>${s}</span></div>`;
   const warns = [...r.warnings]; if (pend) warns.push(`매출시재에 아직 저장되지 않은 자료가 ${pend}건 있습니다. 상단의 "미반영분 재전송"을 눌러주세요.`);
   const state = !c ? '<span class="dr-red">마감 전</span>' : c.sig === sig ? `<span class="dr-blue">마감 완료</span>` : '<span class="dr-red">마감 후 자료가 바뀌었습니다. 다시 마감해주세요</span>';
+  const live = c?.shareUrl && c.shareUntil > Date.now();
   $('#dl-check').innerHTML = `<div class="dr-cks">
     ${item(r.pos.has, '매장 매출', r.pos.has ? `${r.pos.sum.n}곳 · ${won(r.pos.sum.net)}원` : '엑셀을 올려주세요')}
     ${item(r.items.has, '상품별 매출', r.items.has ? `${r.items.count}개 · ${won(r.items.net)}원` : '엑셀을 올려주세요')}
     ${item(r.ship.lines > 0, '출고', r.ship.lines ? `${r.ship.lines}건 · ${won(r.ship.total)}원` : '입력된 출고가 없습니다')}
     ${item(r.dep.count > 0, '입금', r.dep.count ? `${r.dep.count}건 · ${won(r.dep.total)}원` : '입력된 입금이 없습니다')}</div>
     ${warns.length ? `<div class="dr-warn"><b>확인할 내용</b>${warns.map(w => `<div>· ${esc(w)}</div>`).join('')}</div>` : ''}
-    <div class="dr-close"><span>${D} (${dow(D)}) ${state}</span><button type="button" id="dl-close">${c ? '다시 마감' : '마감 저장'}</button></div>`;
-  $('#dl-close').onclick = async e => {
+    <div class="dr-close"><span>${D} (${dow(D)}) ${state}</span><div>
+      <label>보고 페이지 유효기간 <select id="dl-days"><option value="7">7일</option><option value="15" ${c?.shareDays === 15 ? 'selected' : ''}>15일</option></select></label>
+      <button type="button" class="sub" id="dl-save">저장만</button><button type="button" id="dl-close">${c ? '다시 마감하고 카톡 보내기' : '마감하고 카톡 보내기'}</button></div></div>
+    ${live ? `<div class="dr-note dr-share"><span><b>보고 페이지</b> ${C.md(C.ymd(new Date(c.shareUntil)))}까지 열립니다 · <a href="${esc(c.shareUrl)}" target="_blank" rel="noopener">열기</a></span><span><button type="button" class="sub" id="dl-copy">주소 복사</button><button type="button" class="sub" id="dl-stop">지금 닫기</button></span></div>` : ''}<div id="dl-send" aria-live="polite"></div>`;
+  const run = async (e, send) => {
     const miss = [!r.pos.has && '매장 매출', !r.items.has && '상품별 매출', !r.ship.lines && '출고', !r.dep.count && '입금'].filter(Boolean);
     if (miss.length && !confirm(`${miss.join(', ')} 자료가 없습니다.\n없는 날이 맞으면 확인을 눌러 마감하세요.`)) return;
-    e.target.disabled = true;
+    const at = D, days = Number($('#dl-days').value), btns = [$('#dl-save'), $('#dl-close')]; btns.forEach(b => b.disabled = true);
+    const say = (t, bad) => { const m = $('#dl-send'); if (m && D === at) m.innerHTML = `<div class="${bad ? 'dr-warn' : 'dr-note'}">${esc(t)}</div>`; };
     try {
-      const data = { date: D, sig, posNet: r.pos.sum.net, posStores: r.pos.sum.n, ship: r.ship.total, dep: r.dep.total, ar: r.ar.total, json: JSON.stringify(r) };
-      await setDoc(doc(db, 'dailyClose', D), { ...data, closedAt: serverTimestamp() }); M.closes.set(D, data);
-      await audit('dailyClose', D, c ? '일일마감 다시 저장' : '일일마감 저장', 1); renderCheck(r);
-    } catch (err) { e.target.disabled = false; alert('마감 저장 실패: ' + err.message); }
+      const data = { date: at, sig, posNet: r.pos.sum.net, posStores: r.pos.sum.n, ship: r.ship.total, dep: r.dep.total, ar: r.ar.total, json: JSON.stringify(r) };
+      await setDoc(doc(db, 'dailyClose', at), { ...data, closedAt: serverTimestamp() }, { merge: true }); M.closes.set(at, { ...c, ...data });
+      await audit('dailyClose', at, c ? '일일마감 다시 저장' : '일일마감 저장', 1);
+      if (!send) { if (D === at) { renderCheck(r); say('마감을 저장했습니다. 카카오톡은 보내지 않았습니다.'); } return; }
+      say('보고 페이지를 만들고 카카오톡으로 보내는 중…');
+      const p = await callServer('/publish', { report: r, days });
+      const share = { shareUrl: p.url, shareUntil: p.expiresAt, shareDays: days };
+      await setDoc(doc(db, 'dailyClose', at), share, { merge: true }); M.closes.set(at, { ...M.closes.get(at), ...share });
+      if (D === at) { renderCheck(r); p.sent ? say('카카오톡으로 보냈습니다.') : say(`보고 페이지는 만들었지만 카카오톡 발송에 실패했습니다: ${p.error}`, 1); }
+    } catch (err) { console.error(err); if (D === at) { renderCheck(r); say(`${M.closes.get(at)?.sig === sig ? '마감은 저장됐지만 보고를 보내지 못했습니다' : '마감 저장 실패'}: ${err.message}`, 1); } }
   };
+  $('#dl-save').onclick = e => run(e, false); $('#dl-close').onclick = e => run(e, true);
+  if (live) {
+    $('#dl-copy').onclick = async e => { try { await navigator.clipboard.writeText(c.shareUrl); e.target.textContent = '복사됨'; } catch { prompt('주소를 복사하세요', c.shareUrl); } };
+    $('#dl-stop').onclick = async e => {
+      if (!confirm('보고 페이지를 지금 닫을까요?\n이미 전달한 주소도 바로 열리지 않습니다.')) return;
+      e.target.disabled = true;
+      try { await callServer('/revoke', { date: D }); await setDoc(doc(db, 'dailyClose', D), { shareUntil: 0 }, { merge: true }); M.closes.set(D, { ...M.closes.get(D), shareUntil: 0 }); renderCheck(r); }
+      catch (err) { e.target.disabled = false; alert('닫지 못했습니다: ' + err.message); }
+    };
+  }
 }
 function printReport() {
   if (!lastReport) return;

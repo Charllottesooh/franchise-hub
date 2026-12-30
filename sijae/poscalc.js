@@ -177,13 +177,14 @@ const kpi = (l, v, s, blue) => `<div class="dr-kpi"><span>${l}</span><b class="$
 const sec = (n, en, t, sub, body) => `<section class="dr-sec"><div class="dr-no">${n} / ${en}</div><h2>${t}</h2><p class="dr-sub">${sub}</p>${body}</section>`;
 const bars = list => { const mx = Math.max(1, ...list.map(x => x.v)); return `<div class="dr-bars">${list.map((x, i) => `<div><em>${x.v ? num(Math.round(x.v / 1e4)) + '만' : '—'}</em><i class="${i === list.length - 1 ? 'on' : ''}" style="height:${Math.max(x.v > 0 ? 2 : 0, x.v / mx * 110)}px"></i><span>${md(x.d)} ${dow(x.d)}</span></div>`).join('')}</div>`; };
 
+export const cardRows = r => [
+  { label: '가맹점 매출', value: r.pos.has ? man(r.pos.sum.net) : '미등록', note: r.pos.has ? `${r.pos.sum.n}개 매장 · 배달매출 제외` : '엑셀 업로드 전' },
+  { label: '가맹점 출고', value: man(r.ship.total), note: `${r.ship.stores}개 매장` },
+  { label: '가맹점 입금', value: man(r.dep.total), note: `${r.dep.count}건` },
+  { label: '미수금현황', value: man(r.ar.total), note: `전일보다 ${chg(r.ar.total - r.ar.prev)}` }];
 export function cardHtml(r) {
-  const row = (l, v, s) => `<div class="dr-crow"><span>${l}</span><b>${v}</b><small>${s}</small></div>`;
   return `<div class="dr-card"><div class="dr-chead"><b>일일마감[콩자]</b><span>${r.date} (${dow(r.date)})</span></div>
-    ${row('가맹점 매출', r.pos.has ? man(r.pos.sum.net) : '미등록', r.pos.has ? `${r.pos.sum.n}개 매장 · 배달매출 제외` : '엑셀 업로드 전')}
-    ${row('가맹점 출고', man(r.ship.total), `${r.ship.stores}개 매장`)}
-    ${row('가맹점 입금', man(r.dep.total), `${r.dep.count}건`)}
-    ${row('미수금현황', man(r.ar.total), `전일보다 ${chg(r.ar.total - r.ar.prev)}`)}</div>`;
+    ${cardRows(r).map(x => `<div class="dr-crow"><span>${x.label}</span><b>${x.value}</b><small>${x.note}</small></div>`).join('')}</div>`;
 }
 export function reportHtml(r) {
   const p = r.pos, s = r.ship, d = r.dep, a = r.ar, wk = `지난주 ${dow(r.date)}요일 대비`;
