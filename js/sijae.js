@@ -1,7 +1,7 @@
 // 매출시재(SIJAE-2607) 읽기 전용 연결: 출고 내역을 점포별·월별로 합산
 // ※ 매출시재 DB 쓰기: 매장 등록·코드 변경, 그리고 2026 기초자료 일괄 업로드(bulk 함수들)
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, query, where, getDocs, doc, setDoc, serverTimestamp, limit, orderBy, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const SIJAE_CONFIG = {
@@ -12,11 +12,15 @@ const SIJAE_CONFIG = {
   appId: '1:587529949522:web:408deca43deffdcc482a8b'
 };
 
-let sDb = null;
+let sDb = null, sAuth = null;
+const sijaeAuth = () => sAuth || (sAuth = getAuth(initializeApp(SIJAE_CONFIG, 'sijae-readonly')));
+// 통합관리 로그인과 함께 매출시재 DB도 본인 계정으로 로그인 (계정이 없거나 비밀번호가 다르면 매출시재 화면에서 따로 연결)
+export const sijaeLogin = (email, pw) => signInWithEmailAndPassword(sijaeAuth(), email, pw);
+export const sijaeLogout = () => signOut(sijaeAuth());
 async function conn() {
   if (sDb) return sDb;
-  const app = initializeApp(SIJAE_CONFIG, 'sijae-readonly');
-  const auth = getAuth(app);
+  const auth = sijaeAuth(), app = auth.app;
+  await auth.authStateReady();
   if (!auth.currentUser) await signInAnonymously(auth);
   sDb = getFirestore(app);
   return sDb;

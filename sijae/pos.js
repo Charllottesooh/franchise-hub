@@ -5,7 +5,7 @@ import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, query, where, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import * as C from './poscalc.js?v=20261230b';
+import * as C from './poscalc.js?v=20261230c';
 
 const { esc, won, num, addDays, dow, md } = C;
 const $ = s => document.querySelector(s);
@@ -133,7 +133,7 @@ async function showPos() {
     <div class="dr-hint no-print">OKPOS의 <b>매장별매출분석</b>과 <b>상품별 매출현황</b>을 <b>하루 단위로</b> 받아 올리세요. 여러 날짜 파일을 한 번에 선택할 수 있고, 같은 날짜는 새 파일로 바뀝니다.</div>
     <div id="pv-msg"></div>
     <div class="dr-tabs no-print">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === V.tab ? 'on' : ''}">${v}</button>`).join('')}
-      <label id="pv-lqw"><input type="checkbox" id="pv-lq" ${V.noLiquor ? 'checked' : ''}> 주류 제외</label></div>
+      <label id="pv-lqw"><input type="checkbox" id="pv-lq" ${V.noLiquor ? 'checked' : ''}> 주류·음료 제외</label></div>
     <div id="pv-body"></div></div>`;
   $('#pv-go').onclick = posLoad;
   $('#pv-q').onkeydown = e => { if (e.key === 'Enter') posLoad(); };
@@ -166,12 +166,12 @@ function posBody() {
   if (V.tab === 'item') {
     const idays = inRange(M.items);
     const all = C.mergeItems(idays.flatMap(d => d.items), M.liquor);
-    const list = all.filter(i => hit(i.name) && !(V.noLiquor && i.liquor));
+    const list = all.filter(i => hit(i.name) && !(V.noLiquor && i.kind));
     const t = list.reduce((a, i) => a + i.net, 0);
-    head = ['순위', '메뉴', '수량', '실매출', '비중(%)', '주류'];
-    rows = list.map((i, k) => [k + 1, i.name, i.qty, i.net, t ? +(i.net / t * 100).toFixed(1) : 0, i.liquor ? '주류' : '']);
+    head = ['순위', '메뉴', '수량', '실매출', '비중(%)', '분류'];
+    rows = list.map((i, k) => [k + 1, i.name, i.qty, i.net, t ? +(i.net / t * 100).toFixed(1) : 0, i.kind]);
     foot = ['', `합계 ${list.length}개`, list.reduce((a, i) => a + i.qty, 0), t, '', ''];
-    note = `등록된 날짜 ${idays.length}일 · 이름이 같은 메뉴는 코드가 달라도 합산 · 주류로 잘못 분류된 메뉴는 오른쪽 칸을 눌러 바꿀 수 있습니다`;
+    note = `등록된 날짜 ${idays.length}일 · 이름이 같은 메뉴는 코드가 달라도 합산 · 잘못 분류된 항목은 오른쪽 칸을 눌러 바꿀 수 있습니다`;
   } else if (V.tab === 'date') {
     const map = new Map(days.map(d => [d.date, d]));
     head = ['날짜', '요일', '매장수', '총매출', '할인', '실매출', '공급가액', '부가세', '영수건수', '건단가'];
@@ -218,13 +218,13 @@ function posBody() {
     : `<td class="${v === '미등록' ? 'dr-red' : ''}">${esc(v)}</td>`;
   const isNum = i => rows.some(r => typeof r[i] === 'number');
   el.innerHTML = `<div class="dr-hint">${note}</div>${rows.length ? `<div class="dr-scroll"><table class="dr-t"><thead><tr>${head.map((h, i) => `<th class="${isNum(i) ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr>${r.map((v, i) => V.tab === 'item' && i === 5 ? `<td><button type="button" class="dr-lq ${v ? 'on' : ''}" data-lq="${esc(r[1])}" data-on="${v ? 1 : ''}">${v ? '주류' : '주류로 분류'}</button></td>` : cell(v, i)).join('')}</tr>`).join('')}
+    <tbody>${rows.map(r => `<tr>${r.map((v, i) => V.tab === 'item' && i === 5 ? `<td><button type="button" class="dr-lq ${v ? 'on' : ''}" data-lq="${esc(r[1])}" data-on="${v ? 1 : ''}">${v || '메뉴 (제외하기)'}</button></td>` : cell(v, i)).join('')}</tr>`).join('')}
     <tr class="dr-sum">${foot.map(cell).join('')}</tr></tbody></table></div>` : '<div class="dr-empty">조회된 자료가 없습니다. OKPOS 엑셀을 먼저 업로드해주세요.</div>'}`;
   el.querySelectorAll('[data-lq]').forEach(b => b.onclick = () => toggleLiquor(b.dataset.lq, !b.dataset.on));
 }
 async function toggleLiquor(name, on) {
   const k = C.squash(name), L = { add: M.liquor.add.filter(x => x !== k), remove: M.liquor.remove.filter(x => x !== k) };
-  if (on !== C.isLiquor(name)) L[on ? 'add' : 'remove'].push(k);
+  if (on !== !!C.itemKind(name)) L[on ? 'add' : 'remove'].push(k);
   try { await setDoc(doc(db, 'settings', 'posLiquor'), { ...L, updatedAt: serverTimestamp() }); M.liquor = L; posBody(); }
   catch (e) { alert('저장 실패: ' + e.message); }
 }
@@ -291,7 +291,8 @@ function renderCheck(r) {
       await audit('dailyClose', at, c ? '일일마감 다시 저장' : '일일마감 저장', 1);
       if (!send) { if (D === at) { renderCheck(r); say('마감을 저장했습니다. 카카오톡은 보내지 않았습니다.'); } return; }
       say('보고 페이지를 만들고 카카오톡으로 보내는 중…');
-      const p = await callServer('/publish', { report: r, days });
+      const css = await fetch(new URL('pos.css?v=20261230c', import.meta.url)).then(x => x.ok ? x.text() : '').catch(() => '');
+      const p = await callServer('/publish', { report: r, html: C.reportHtml(r), rows: C.cardRows(r), css, days });
       const share = { shareUrl: p.url, shareUntil: p.expiresAt, shareDays: days };
       await setDoc(doc(db, 'dailyClose', at), share, { merge: true }); M.closes.set(at, { ...M.closes.get(at), ...share });
       if (D === at) { renderCheck(r); p.sent ? say('카카오톡으로 보냈습니다.') : say(`보고 페이지는 만들었지만 카카오톡 발송에 실패했습니다: ${p.error}`, 1); }

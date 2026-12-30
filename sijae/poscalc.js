@@ -68,13 +68,16 @@ export const sumStores = l => l.reduce((a, s) => { for (const k of ['gross', 'di
 /* ---------- 메뉴 ---------- */
 const LIQ = /맥주|생맥|\d+cc|소주|참이슬|처음처럼|진로|좋은데이|잎새주|한라산|카스|테라|켈리|클라우드|크러시|한맥|하이트|카프리|버드와이저|코로나|호가든|스텔라|하이네켄|칭따오|칭다오|코젤|기네스|블랑|아사히|산토리|삿포로|하이볼|청하|매화수|막걸리|동동주|백세주|복분자|와인|사케|위스키|보드카|고량주|연태|칵테일|모히토|무알콜|논알콜/;
 const LIQ_EXACT = /^(\(배\)|\(포장\))?(새로|린|대선|맥스|오비|ob)(\(.*\))?$/;
-const NOT_MENU = /^(배달앱|배달료|배달팁|카드결제|직원호출|포장할인|물티슈)$/;
-export const isLiquor = name => { const k = squash(name); return LIQ.test(k) || LIQ_EXACT.test(k); };
+// 음료: 이름 전체가 음료일 때만 (치킨+음료 세트 메뉴는 메뉴로 남김)
+const DRINK = /^(\(배\)|\(포장\)|\(포\))?(제로|코카|펩시|칠성)*(콜라|사이다|환타|파인환타|스프라이트|펩시|탐스|웰치스|밀키스|음료|탄산|주스|쥬스|[가-힣]{1,5}(주스|쥬스|에이드|사이다)|갈아만든배|샤인봉봉|봉봉|토닉워터|우롱차|녹차|식혜|수정과|커피|아메리카노|생수|물|싱하레몬|핫식스|레드불|이온)(제로|수|류|추가|사이즈|size-?up|파인애플|오렌지|포도|유자|\d+(\.\d+)?(ml|l)?|\([^)]*\)|\/)*$/;
+// 메뉴가 아닌 항목 (배달·포장비, 옵션·추가금, 이름 없는 항목)
+const NOT_MENU = /^(배달앱|배달료|배달팁|카드결제|직원호출|포장할인|물티슈|추가메뉴|추가|포장|천원추가|1인분|맛변경|기타\d*(\(.*\))?)$/;
+export const itemKind = name => { const k = squash(name); return LIQ.test(k) || LIQ_EXACT.test(k) ? '주류' : DRINK.test(k) ? '음료' : ''; };
 export function mergeItems(items, liquor) {
   const m = new Map();
   for (const i of items) {
     const k = squash(i.name); if (NOT_MENU.test(k)) continue;
-    const o = m.get(k) || { name: i.name, qty: 0, net: 0, liquor: liquor.add.includes(k) || (isLiquor(k) && !liquor.remove.includes(k)) };
+    const o = m.get(k) || { name: i.name, qty: 0, net: 0, kind: liquor.add.includes(k) ? (itemKind(k) || '제외') : liquor.remove.includes(k) ? '' : itemKind(k) };
     o.qty += i.qty; o.net += i.net; m.set(k, o);
   }
   return [...m.values()].sort((a, b) => b.net - a.net || b.qty - a.qty);
@@ -146,7 +149,7 @@ export function buildReport({ date: D, stores, posMonthly, daily, items, liquor,
   const pay = Object.entries(PAY).map(([k, n]) => ({ name: n, v: (day?.stores || []).reduce((a, s) => a + (s.pay?.[k] || 0), 0) })).filter(x => x.v).sort((a, b) => b.v - a.v);
   const mt = [...daily].filter(([d]) => d >= m0 && d <= D);
   const merged = items ? mergeItems(items.items, liquor) : [];
-  const food = merged.filter(i => !i.liquor), foodNet = food.reduce((a, i) => a + i.net, 0);
+  const food = merged.filter(i => !i.kind), foodNet = food.reduce((a, i) => a + i.net, 0);
   if (day && items && Math.abs(day.net - items.net) > 1) warnings.push(`매장별 합계(${num(day.net)})와 상품별 합계(${num(items.net)})가 다릅니다. 같은 시점에 받은 파일인지 확인해주세요`);
 
   const sk = new Set([...shipD.keys(), ...shipP.keys(), ...shipW.keys()]);
@@ -160,7 +163,7 @@ export function buildReport({ date: D, stores, posMonthly, daily, items, liquor,
     date: D, prevDate: P, weekDate: W, warnings,
     pos: { has: !!day, sum: S, prev: pd ? pd.net : null, week: wd ? wd.net : null, mtd: mt.reduce((a, [, x]) => a + x.net, 0), mtdDays: mt.length, ops: ops.length, all, pay,
       none: all.filter(s => s.state === '포스자료없음').map(s => ({ id: s.id, name: s.name, ship: s.ship, last: arMap.get(s.id)?.last || '' })), zero: all.filter(s => s.state === '당일 매출 없음').map(s => ({ id: s.id, name: s.name, ship: s.ship, last: arMap.get(s.id)?.last || '' })) },
-    items: { has: !!items, count: items?.items.length || 0, net: items?.net || 0, top: food.slice(0, 30), foodNet, liquorNet: merged.filter(i => i.liquor).reduce((a, i) => a + i.net, 0) },
+    items: { has: !!items, count: items?.items.length || 0, net: items?.net || 0, top: food.slice(0, 30), foodNet, liquorNet: merged.filter(i => i.kind === '주류').reduce((a, i) => a + i.net, 0), drinkNet: merged.filter(i => i.kind === '음료').reduce((a, i) => a + i.net, 0) },
     ship, dep, ar
   };
 }
@@ -209,7 +212,7 @@ export function reportHtml(r) {
     <h3>매출자료 없는 매장 (${p.zero.length + p.none.length}곳)</h3><p class="dr-sub">당일 매출 없음은 휴무이거나 포스 매출이 전송되지 않은 경우입니다. 포스자료없음은 최근 자료가 전혀 없는 매장입니다.</p>
     ${table(['매장', '구분', '#당일 출고', '마지막 입금'], [...noRows(p.zero, '<span class="dr-red">당일 매출 없음</span>'), ...noRows(p.none, '[포스자료없음]')])}
     <h3>결제수단</h3>${table(['결제수단', '#금액', '#비중'], p.pay.map(x => `<tr><td>${x.name}</td>${c(x.v)}<td class="num">${(x.v / p.sum.net * 100).toFixed(1)}%</td></tr>`))}`)}
-  ${sec('03', 'MENU', '메뉴별 상위 30', r.items.has ? `주류 전부 제외 · 이름이 같은 메뉴는 합산 · 주류 제외 매출 ${num(r.items.foodNet)}원, 주류 ${num(r.items.liquorNet)}원` : 'OKPOS 상품별 매출현황 기준', !r.items.has ? need('상품별 매출현황') : memo + table(['순위', '메뉴', '#수량', '#실매출', '#비중'], r.items.top.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.name)}</b></td>${c(x.qty)}${c(x.net)}<td class="num">${(x.net / r.items.foodNet * 100).toFixed(1)}%</td></tr>`)))}
+  ${sec('03', 'MENU', '메뉴별 상위 30', r.items.has ? `주류·음료 제외, 메뉴만 집계 · 이름이 같은 메뉴는 합산 · 메뉴 ${num(r.items.foodNet)}원, 주류 ${num(r.items.liquorNet)}원, 음료 ${num(r.items.drinkNet)}원` : 'OKPOS 상품별 매출현황 기준', !r.items.has ? need('상품별 매출현황') : memo + table(['순위', '메뉴', '#수량', '#실매출', '#비중'], r.items.top.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x.name)}</b></td>${c(x.qty)}${c(x.net)}<td class="num">${(x.net / r.items.foodNet * 100).toFixed(1)}%</td></tr>`)))}
   ${sec('04', 'SHIPMENT', '가맹점 출고', `${s.stores}개 매장 · ${num(s.lines)}건 · 부가세 포함`, `
     <div class="dr-kpis">${kpi('출고 합계', num(s.total) + '원', diff(s.total, s.prev, '전일 대비'), 1)}${kpi('과세 품목', num(s.taxable) + '원', s.total ? `${(s.taxable / s.total * 100).toFixed(1)}%` : '—')}${kpi('면세 품목', num(s.exempt) + '원', s.total ? `${(s.exempt / s.total * 100).toFixed(1)}%` : '—')}${kpi('이번 달 누적', num(s.mtd) + '원', diff(s.mtd, s.pmtd, '지난달 같은 기간'))}</div>
     <h3>최근 7일 출고</h3>${bars(s.trend)}

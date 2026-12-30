@@ -1,3 +1,4 @@
+import { sijaeLogin, sijaeLogout } from './sijae.js';
 import { state, login, logout, watchAuth, subscribeAll, unsubscribeAll, bulkCreate, bulkUpsert, recentAudit, commit } from './db.js';
 import * as A from './actions.js';
 import { renderDisclosure } from './disclosure.js';
@@ -56,10 +57,11 @@ function bindForm(spec, handler) {
 /* ---------- 인증 ---------- */
 $('#loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('#loginErr').textContent = '';
-  try { await login($('#email').value.trim(), $('#pw').value); }
+  const email = $('#email').value.trim(), pw = $('#pw').value;
+  try { await sijaeLogin(email, pw).catch(() => {}); await login(email, pw); }
   catch (err) { $('#loginErr').textContent = '로그인 실패: 이메일 또는 비밀번호를 확인하세요'; }
 });
-$('#logoutBtn').addEventListener('click', () => { if (confirm('로그아웃할까요?')) logout(); });
+$('#logoutBtn').addEventListener('click', () => { if (confirm('로그아웃할까요?')) sijaeLogout().catch(() => {}).finally(logout); });
 
 watchAuth(user => {
   $('#loading').classList.add('hidden');

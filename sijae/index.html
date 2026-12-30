@@ -22,7 +22,7 @@ onAuthStateChanged(auth, u => {
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>매출및시재보고2607</title>
-<link rel="stylesheet" href="pos.css?v=20261230b">
+<link rel="stylesheet" href="pos.css?v=20261230c">
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1340,20 +1340,16 @@ async function initFirebase() {
   try {
     const {initializeApp} = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
     const {getFirestore, collection, getDocs, doc, writeBatch, setDoc, deleteDoc, query, where, Timestamp, serverTimestamp} = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
-    const {getAuth, signInAnonymously, onAuthStateChanged} = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
-    fbApp = initializeApp(FIREBASE_CONFIG);
+    const {getAuth, signInAnonymously} = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js");
+    fbApp = initializeApp(FIREBASE_CONFIG, 'sijae-readonly'); // 통합관리 화면과 로그인 공유
     fbDb = getFirestore(fbApp);
     window._fbFs = {collection, getDocs, doc, writeBatch, setDoc, deleteDoc, query, where, Timestamp, serverTimestamp};
 
-    // 익명 로그인: 인증 완료 후에만 Firestore 접근
-    const auth = getAuth(fbApp);
+    // 본인 계정으로 로그인되어 있으면 그대로 사용. 없을 때만 임시로 익명 로그인 (DB 규칙을 본인 계정으로 잠그면 익명은 거절됨)
+    const auth = window._sjAuth = getAuth(fbApp);
     setStatus('fb', true, '인증 중...');
-    await new Promise((resolve, reject) => {
-      onAuthStateChanged(auth, user => {
-        if (user) resolve(user);
-      });
-      signInAnonymously(auth).catch(reject);
-    });
+    await auth.authStateReady();
+    if(!auth.currentUser) await signInAnonymously(auth);
 
     fbReady = true;
     setStatus('fb', true, 'Firebase 연결됨');
@@ -4272,7 +4268,8 @@ initFirebase();
 showEmptyHint('sales-tbody', 16);
 </script>
 <a id="hubBack" href="../#/list">&larr; 가맹점통합관리</a>
-<script type="module" src="pos.js?v=20261230b"></script>
+<script type="module" src="pos.js?v=20261230c"></script>
+<script type="module" src="lock.js?v=20261230c"></script>
 </body>
 </html>
     
