@@ -1,0 +1,52 @@
+/* 가맹점 실제매출 · 일일마감 보고 (보고서 색상: 블루) */
+.dr{--b:#2364C8;--n:#1F334D;--t:#EEF3FA;--l:#D9DFE8;--g:#66758A;--r:#C83232;color:var(--n);font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+.dr *{box-sizing:border-box}
+.dr .filter-bar input[type=text]{width:180px}
+.dr-up{font-size:12px;padding:6px 14px;border-radius:6px;background:var(--b);color:#fff;cursor:pointer;font-weight:600}
+.dr-hint{font-size:12px;color:var(--g);margin:0 0 12px;line-height:1.6}
+.dr-note,.dr-warn{font-size:13px;line-height:1.7;padding:12px 16px;margin:0 0 12px;background:var(--t);border-left:4px solid var(--b)}
+.dr-warn{background:#FDF1F1;border-color:var(--r)}
+.dr-warn button,.dr-close button{font-size:13px;font-weight:600;padding:9px 18px;border:0;border-radius:6px;background:var(--b);color:#fff;cursor:pointer;margin-top:8px}
+.dr button:disabled{opacity:.5}
+.dr-alias{display:flex;gap:10px;align-items:center;margin-top:6px;flex-wrap:wrap}.dr-alias select{padding:6px;max-width:260px}
+.dr-tabs{display:flex;gap:4px;align-items:center;border-bottom:1px solid var(--l);margin-bottom:12px;flex-wrap:wrap}
+.dr-tabs button{border:0;background:none;padding:10px 14px;font-size:13px;color:var(--g);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.dr-tabs button.on{color:var(--b);font-weight:700;border-color:var(--b)}.dr-tabs label{margin-left:auto;font-size:12px}
+.dr-scroll{overflow-x:auto;background:#fff}
+.dr table.dr-t{width:100%;min-width:0;border-collapse:collapse;font-size:13px}
+.dr .dr-t thead tr{background:#fff}
+.dr .dr-t th{padding:9px 8px;font-size:12px;font-weight:600;color:var(--g);border-bottom:1px solid var(--n);white-space:nowrap;background:#fff;text-align:left}
+.dr .dr-t td{padding:9px 8px;border-bottom:1px solid var(--l);color:var(--n);white-space:nowrap}
+.dr .dr-t th.num,.dr .dr-t td.num{text-align:right}
+.dr .dr-t tbody tr:hover{background:#F8FAFD}
+.dr .dr-t .dr-sum td{background:var(--t);font-weight:700;border-bottom:1px solid var(--n)}
+.dr .dr-red{color:var(--r)!important}.dr .dr-blue{color:var(--b)!important}.dr .dr-mut{color:#8593A6!important;font-weight:400}
+.dr-lq{font-size:11px;border:1px solid var(--l);background:#fff;color:var(--g);border-radius:4px;padding:3px 8px;cursor:pointer}.dr-lq.on{color:var(--b);border-color:var(--b)}
+.dr-empty{padding:32px;text-align:center;font-size:13px;color:var(--g);background:var(--t)}
+.dr-cks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.dr-ck{background:#fff;border:1px solid var(--l);padding:12px 14px;font-size:12px}.dr-ck b{display:block;font-size:13px;margin-bottom:3px}.dr-ck.ok b{color:var(--b)}.dr-ck.no b{color:var(--r)}.dr-ck span{color:var(--g)}
+.dr-close{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;font-size:14px;font-weight:600}.dr-close button{margin:0}
+.dr-rep{background:#fff;padding:36px 40px;max-width:1080px;margin:0 auto}
+.dr-top,.dr-foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--g);padding-bottom:14px;border-bottom:1px solid var(--l)}
+.dr-top span:first-child,.dr-no{color:var(--b);font-weight:600}
+.dr-foot{border:0;border-top:1px solid var(--l);padding:14px 0 0;margin-top:36px}
+.dr-hero{display:grid;grid-template-columns:1fr 360px;gap:32px;align-items:center;padding:36px 0}
+.dr-brand{color:var(--b);font-weight:600;letter-spacing:.12em;font-size:16px}
+.dr-hero h1{font-size:38px;line-height:1.35;margin:10px 0;font-weight:700;letter-spacing:-.02em}.dr-hero p{color:var(--g);font-size:16px}
+.dr-card{background:var(--t);padding:22px 24px}
+.dr-chead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.dr-chead b{color:var(--b);font-size:16px}.dr-chead span{font-size:12px;color:var(--g)}
+.dr-crow{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:2px 12px;padding:10px 0;border-top:1px solid var(--l)}
+.dr-crow span{font-size:14px;font-weight:600}.dr-crow b{text-align:right;font-size:22px;color:var(--b);letter-spacing:-.02em}.dr-crow small{grid-column:1/-1;text-align:right;font-size:12px;color:var(--g)}
+.dr-sec{padding-top:34px}.dr-no{font-size:13px}
+.dr-sec h2{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em;font-weight:700}.dr-sec h3{font-size:16px;margin:26px 0 6px;font-weight:700}
+.dr-sub{font-size:13px;color:var(--g);margin:0 0 14px;line-height:1.6}
+.dr-memo{font-size:12px;font-weight:600;color:var(--r);margin:0 0 6px}
+.dr-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.dr-kpi{background:var(--t);padding:14px 16px}.dr-kpi span,.dr-kpi small{display:block;font-size:12px;color:var(--g)}.dr-kpi b{display:block;font-size:21px;margin:4px 0;letter-spacing:-.03em;white-space:nowrap}
+.dr-key{background:var(--t);border-left:4px solid var(--b);padding:14px 18px}.dr-key b{color:var(--b);font-size:14px}.dr-key p{font-size:14px;line-height:1.7;margin-top:4px}
+.dr-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;align-items:end;border:1px solid var(--l);padding:16px}
+.dr-bars div{text-align:center}.dr-bars i{display:block;background:#BACFEA;max-width:54px;margin:4px auto 0}.dr-bars i.on{background:var(--b)}
+.dr-bars em{font-style:normal;font-size:12px;font-weight:600;color:var(--b)}.dr-bars span{display:block;font-size:11px;color:var(--g);border-top:1px solid var(--l);padding-top:6px}
+@media (max-width:900px){.dr-rep{padding:20px 16px}.dr-hero{grid-template-columns:minmax(0,1fr);gap:18px;padding:22px 0}.dr-hero h1{font-size:28px}.dr-kpis,.dr-cks{grid-template-columns:repeat(2,minmax(0,1fr))}.dr-kpi b{font-size:17px}.dr-bars{gap:4px;padding:12px 6px}.dr-bars em{font-size:10px}.dr-sec h2{font-size:22px}}
+.dr-print{margin:0}.dr-print .dr-rep{padding:0;max-width:none}.dr-print .dr-scroll{overflow:visible}
+@media print{@page{size:A4;margin:12mm}.dr{-webkit-print-color-adjust:exact;print-color-adjust:exact}.dr .dr-t{font-size:10px!important}.dr .dr-t td,.dr .dr-t th{padding:4px 5px!important;font-size:10px}.dr tr,.dr-kpi,.dr-key,.dr-bars,.dr-hero{break-inside:avoid}.dr h2,.dr h3,.dr-no,.dr-sub,.dr-memo{break-after:avoid}.dr-hero{grid-template-columns:1fr 300px;padding:18px 0}.dr-kpi b{font-size:15px}}

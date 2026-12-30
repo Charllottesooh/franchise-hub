@@ -22,6 +22,7 @@ onAuthStateChanged(auth, u => {
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>매출및시재보고2607</title>
+<link rel="stylesheet" href="pos.css?v=20261230">
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -579,6 +580,11 @@ input[type="checkbox"] { cursor: pointer; }
     <div class="menu-item" onclick="showPage('deposit',this)">입출금내역</div>
   </div>
   <div class="menu-group">
+    <div class="menu-group-label">가맹점 매출</div>
+    <div class="menu-item" data-pos="pos" onclick="showPage('pos',this)">가맹점 실제매출</div>
+    <div class="menu-item" data-pos="daily" onclick="showPage('daily',this)">일일마감 보고</div>
+  </div>
+  <div class="menu-group">
     <div class="menu-group-label">분석</div>
     <div class="menu-item" onclick="showPage('report',this)">리포트</div>
     <div class="menu-item" onclick="showPage('margin',this)">마진관리</div>
@@ -783,6 +789,8 @@ input[type="checkbox"] { cursor: pointer; }
     </div>
 
     <!-- ===== 미수금관리 ===== -->
+    <div id="page-pos" class="page"></div>
+    <div id="page-daily" class="page"></div>
     <div id="page-arpage" class="page">
       <div class="filter-bar">
         <input type="date" id="ar-f-start" value="">
@@ -1587,13 +1595,14 @@ function showPage(key, el) {
   document.getElementById('page-'+key).classList.add('active');
   document.querySelectorAll('.menu-item').forEach(m=>m.classList.remove('active'));
   el.classList.add('active');
-  const titles = {sales:'매출내역',account:'계좌 및 대출',deposit:'입출금내역',report:'리포트',store:'거래처관리',arpage:'미수금관리',margin:'마진관리'};
+  const titles = {sales:'매출내역',account:'계좌 및 대출',deposit:'입출금내역',report:'리포트',store:'거래처관리',arpage:'미수금관리',margin:'마진관리',pos:'가맹점 실제매출',daily:'일일마감 보고'};
   document.getElementById('page-title').textContent = titles[key]||key;
   if(key==='account') renderAcc();
   if(key==='deposit') { initDepSelects(); depFiltered=[]; showEmptyHint('dep-tbody',14); }
   if(key==='report') { resetRptFilter(); }
   if(key==='store') { initStoreAccSelect(); storeFiltered=[]; showEmptyHint('store-tbody',13); }
   if(key==='arpage') { showEmptyHint('ar-tbody',11); }
+  if(key==='pos'||key==='daily') { if(window.POS) window.POS.show(key); else alert('화면을 준비하는 중입니다. 잠시 후 다시 눌러주세요.'); }
 }
 
 function renderTable(data) {
@@ -4263,6 +4272,7 @@ initFirebase();
 showEmptyHint('sales-tbody', 16);
 </script>
 <a id="hubBack" href="../#/list">&larr; 가맹점통합관리</a>
+<script type="module" src="pos.js?v=20261230"></script>
 </body>
 </html>
     
