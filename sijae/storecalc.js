@@ -1,7 +1,7 @@
 // 가맹점수 보고 (순수 함수). 집계 기준은 통합관리 '연도별 현황'과 같고, 기준일만 연말이 아닌 마감일
 // 보고 페이지는 로그인 없이 열리므로 점주명은 넣지 않음
 import { operatingAt, ownerChangesFromTenures } from '../js/stats.js';
-import { esc, dow } from './poscalc.js?v=20261230d';
+import { esc, dow } from './poscalc.js?v=20261231a';
 
 const isFr = s => (s.storeType || '가맹점') === '가맹점';
 const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'ko');

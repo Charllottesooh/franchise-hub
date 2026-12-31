@@ -22,16 +22,18 @@ const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
 /* ---------- OKPOS 엑셀 읽기 ---------- */
 export function parseOkpos(rows) {
   const title = squash(rows[0]?.[0]);
-  const kind = title.includes('매장순위') ? 'stores' : title.includes('상품별매출현황') ? 'items' : null;
-  if (!kind) throw new Error('OKPOS 매장별매출분석 또는 상품별 매출현황 파일이 아닙니다');
+  const kind = title.includes('매장순위') ? 'stores' : /상품별매출현황|상품ABC분석/i.test(title) ? 'items' : null;
+  if (!kind) throw new Error('OKPOS 매장별매출분석, 상품 ABC 분석(또는 상품별 매출현황) 파일이 아닙니다');
   const line = rows.slice(0, 4).map(r => String(r?.[0] ?? '')).find(t => /\d{4}-\d{2}-\d{2}/.test(t)) || '';
   const ds = [...new Set(line.match(/\d{4}-\d{2}-\d{2}/g) || [])];
   if (!ds.length) throw new Error('파일에서 매출 날짜를 찾지 못했습니다');
   if (ds.length > 1) throw new Error(`기간 합계 파일입니다(${ds[0]} ~ ${ds[1]}). 하루씩 조회해서 받아주세요`);
+  const shop = line.match(/매장\s*:\s*([^,]+)/)?.[1].trim();
+  if (shop && shop !== '전체') throw new Error(`한 매장(${shop})만 조회한 파일입니다. 매장을 "전체"로 조회해서 받아주세요`);
   const h = rows.findIndex(r => r.some(c => squash(c) === (kind === 'stores' ? '매장명' : '상품명')));
   if (h < 0) throw new Error('제목 줄을 찾지 못했습니다');
   const H = rows[h].map(squash), H2 = (rows[h + 1] || []).map(squash);
-  const col = n => { const i = H.indexOf(n); if (i < 0) throw new Error(`"${n}" 칸이 없습니다. 파일 형식이 바뀌었는지 확인해주세요`); return i; };
+  const col = (...n) => { const i = H.findIndex(x => n.includes(x)); if (i < 0) throw new Error(`"${n[0]}" 칸이 없습니다. 파일 형식이 바뀌었는지 확인해주세요`); return i; };
   const total = rows.find((r, i) => i > h && squash(r[0]) === '합계');
   let out, net;
   if (kind === 'stores') {
@@ -48,8 +50,8 @@ export function parseOkpos(rows) {
     if (!out.length) throw new Error('매장 매출이 한 건도 없습니다');
     return { kind, date: ds[0], stores: out, net };
   }
-  const c = { code: col('상품코드'), name: col('상품명'), qty: col('수량'), net: col('실매출') };
-  out = rows.slice(h + 1).filter(r => /^\d+$/.test(String(r[0]).trim()) && r[c.name]).map(r => ({ code: String(r[c.code]), name: String(r[c.name]).trim(), qty: N(r[c.qty]), net: N(r[c.net]) }));
+  const c = { code: col('상품코드'), name: col('상품명'), qty: col('수량', '판매수량'), net: col('실매출', '실매출액') }, no = Math.max(H.findIndex(x => /^No\.?$/i.test(x)), 0); // ABC 분석은 첫 칸이 등급
+  out = rows.slice(h + 1).filter(r => /^\d+$/.test(String(r[no]).trim()) && r[c.name]).map(r => ({ code: String(r[c.code]), name: String(r[c.name]).trim(), qty: N(r[c.qty]), net: N(r[c.net]) }));
   net = out.reduce((a, s) => a + s.net, 0);
   if (total && Math.abs(N(total[c.net]) - net) > 1) throw new Error(`합계가 맞지 않습니다(파일 합계 ${num(N(total[c.net]))}, 상품 합 ${num(net)})`);
   if (!out.length) throw new Error('상품 매출이 한 건도 없습니다');
@@ -66,12 +68,12 @@ export function matchStore(name, stores, alias, date) {
 export const sumStores = l => l.reduce((a, s) => { for (const k of ['gross', 'disc', 'net', 'supply', 'vat', 'cnt']) a[k] += s[k] || 0; a.n++; return a; }, { gross: 0, disc: 0, net: 0, supply: 0, vat: 0, cnt: 0, n: 0 });
 
 /* ---------- 메뉴 ---------- */
-const LIQ = /맥주|생맥|\d+cc|소주|참이슬|처음처럼|진로|좋은데이|잎새주|한라산|카스|테라|켈리|클라우드|크러시|한맥|하이트|카프리|버드와이저|코로나|호가든|스텔라|하이네켄|칭따오|칭다오|코젤|기네스|블랑|아사히|산토리|삿포로|하이볼|청하|매화수|막걸리|동동주|백세주|복분자|와인|사케|위스키|보드카|고량주|연태|칵테일|모히토|무알콜|논알콜/;
+const LIQ = /^양주|순하리|맥주|생맥|\d+cc|소주|참이슬|처음처럼|진로|좋은데이|잎새주|한라산|카스|테라|켈리|클라우드|크러시|한맥|하이트|카프리|버드와이저|코로나|호가든|스텔라|하이네켄|칭따오|칭다오|코젤|기네스|블랑|아사히|산토리|삿포로|하이볼|청하|매화수|막걸리|동동주|백세주|복분자|와인|사케|위스키|보드카|고량주|연태|칵테일|모히토|무알콜|논알콜/;
 const LIQ_EXACT = /^(\(배\)|\(포장\))?(새로|린|대선|맥스|오비|ob)(\(.*\))?$/;
 // 음료: 이름 전체가 음료일 때만 (치킨+음료 세트 메뉴는 메뉴로 남김)
-const DRINK = /^(\(배\)|\(포장\)|\(포\))?(제로|코카|펩시|칠성)*(콜라|사이다|환타|파인환타|스프라이트|펩시|탐스|웰치스|밀키스|음료|탄산|주스|쥬스|[가-힣]{1,5}(주스|쥬스|에이드|사이다)|갈아만든배|샤인봉봉|봉봉|토닉워터|우롱차|녹차|식혜|수정과|커피|아메리카노|생수|물|싱하레몬|핫식스|레드불|이온)(제로|수|류|추가|사이즈|size-?up|파인애플|오렌지|포도|유자|\d+(\.\d+)?(ml|l)?|\([^)]*\)|\/)*$/;
+const DRINK = /^(\(배\)|\(포장\)|\(포\))?(제로|코카|펩시|칠성)*(콜라|사이다|환타|파인환타|스프라이트|펩시|탐스|웰치스|밀키스|캔음료|음료|탄산|주스|쥬스|[가-힣]{1,5}(주스|쥬스|에이드|사이다)|갈아만든배|샤인봉봉|봉봉|토닉워터|우롱차|녹차|식혜|수정과|커피|아메리카노|생수|물|싱하레몬|핫식스|레드불|이온)(제로|수|류|추가|사이즈|size-?up|파인애플|오렌지|포도|유자|\d+(\.\d+)?(ml|l)?|\([^)]*\)|\/)*$/;
 // 메뉴가 아닌 항목 (배달·포장비, 옵션·추가금, 이름 없는 항목)
-const NOT_MENU = /^(배달앱|배달료|배달팁|카드결제|직원호출|포장할인|물티슈|추가메뉴|추가|포장|천원추가|1인분|맛변경|기타\d*(\(.*\))?)$/;
+const NOT_MENU = /^(배달앱|배달료|배달대행료|선결제\d*|배달팁|카드결제|직원호출|포장할인|물티슈|추가메뉴|추가|포장|천원추가|1인분|맛변경|기타\d*(\(.*\))?)$/;
 export const itemKind = name => { const k = squash(name); return LIQ.test(k) || LIQ_EXACT.test(k) ? '주류' : DRINK.test(k) ? '음료' : ''; };
 export function mergeItems(items, liquor) {
   const m = new Map();

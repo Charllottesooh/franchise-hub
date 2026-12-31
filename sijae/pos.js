@@ -5,8 +5,8 @@ import { getApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.
 import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, query, where, serverTimestamp }
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import * as C from './poscalc.js?v=20261230d';
-import * as S from './storecalc.js?v=20261230d';
+import * as C from './poscalc.js?v=20261231a';
+import * as S from './storecalc.js?v=20261231a';
 
 const { esc, won, num, addDays, dow, md } = C;
 const $ = s => document.querySelector(s);
@@ -132,7 +132,7 @@ async function showPos() {
       <button id="pv-xl">엑셀 다운로드</button>
       <label class="dr-up">OKPOS 엑셀 업로드<input type="file" id="pv-file" accept=".xlsx,.xls" multiple hidden></label>
     </div>
-    <div class="dr-hint no-print">OKPOS의 <b>매장별매출분석</b>과 <b>상품별 매출현황</b>을 <b>하루 단위로</b> 받아 올리세요. 여러 날짜 파일을 한 번에 선택할 수 있고, 같은 날짜는 새 파일로 바뀝니다.</div>
+    <div class="dr-hint no-print">OKPOS의 <b>매장별매출분석</b>과 <b>상품 ABC 분석</b>(매장 전체)을 <b>하루 단위로</b> 받아 올리세요. 여러 날짜 파일을 한 번에 선택할 수 있고, 같은 날짜는 새 파일로 바뀝니다.</div>
     <div id="pv-msg"></div>
     <div class="dr-tabs no-print">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === V.tab ? 'on' : ''}">${v}</button>`).join('')}
       <label id="pv-lqw"><input type="checkbox" id="pv-lq" ${V.noLiquor ? 'checked' : ''}> 주류·음료 제외</label></div>
@@ -294,7 +294,7 @@ function renderCheck(r) {
       await audit('dailyClose', at, c ? '일일마감 다시 저장' : '일일마감 저장', 1);
       if (!send) { if (D === at) { renderCheck(r); say('마감을 저장했습니다. 카카오톡은 보내지 않았습니다.'); } return; }
       say('보고 페이지를 만들고 카카오톡으로 보내는 중…');
-      const css = await fetch(new URL('pos.css?v=20261230d', import.meta.url)).then(x => x.ok ? x.text() : '').catch(() => '');
+      const css = await fetch(new URL('pos.css?v=20261231a', import.meta.url)).then(x => x.ok ? x.text() : '').catch(() => '');
       const sales = { html: C.reportHtml(r), rows: C.cardRows(r), css };
       let res, old = false;
       try { res = (await callServer('/publish2', { date: at, days, reports: [{ kind: 'sales', ...sales }, { kind: 'stores', html: S.storesHtml(sr), rows: S.storeRows(sr), card: S.STORE_CARD, css }] })).results; }
@@ -319,7 +319,7 @@ function renderCheck(r) {
 function printReport() {
   if (!lastReport) return;
   const w = window.open('', '_blank'); if (!w) { alert('팝업이 차단되어 인쇄 창을 열지 못했습니다.'); return; }
-  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>일일마감 보고 ${D}</title><link rel="stylesheet" href="${new URL('pos.css?v=20261230d', import.meta.url).href}"></head><body class="dr-print"><div class="dr">${C.reportHtml(lastReport)}<div style="break-before:page"></div>${S.storesHtml(lastStores).replaceAll('<details ', '<details open ')}</div></body></html>`);
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>일일마감 보고 ${D}</title><link rel="stylesheet" href="${new URL('pos.css?v=20261231a', import.meta.url).href}"></head><body class="dr-print"><div class="dr">${C.reportHtml(lastReport)}<div style="break-before:page"></div>${S.storesHtml(lastStores).replaceAll('<details ', '<details open ')}</div></body></html>`);
   w.document.close(); w.onload = () => { w.focus(); w.print(); };
 }
 function reportExcel() { if (lastReport) saveXlsx([...C.reportSheets(lastReport), ...S.storeSheets(lastStores)], `일일마감_${D}.xlsx`); }
