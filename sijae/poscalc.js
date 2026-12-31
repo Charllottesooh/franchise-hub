@@ -22,12 +22,14 @@ const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
 /* ---------- OKPOS 엑셀 읽기 ---------- */
 export function parseOkpos(rows) {
   const title = squash(rows[0]?.[0]);
-  const kind = title.includes('매장순위') ? 'stores' : /상품별매출현황|상품ABC분석/i.test(title) ? 'items' : null;
-  if (!kind) throw new Error('OKPOS 매장별매출분석, 상품 ABC 분석(또는 상품별 매출현황) 파일이 아닙니다');
+  if (/상품abc분석/.test(title)) throw new Error('상품 ABC 분석 파일은 일부 상품이 빠져 합계가 맞지 않습니다. OKPOS "상품별" 매출 화면에서 받은 파일을 올려주세요');
+  const kind = title.includes('매장순위') ? 'stores' : /^상품별$|상품별매출현황/.test(title) ? 'items' : null;
+  if (!kind) throw new Error('OKPOS 매장별매출분석 또는 상품별 매출 파일이 아닙니다');
   const line = rows.slice(0, 4).map(r => String(r?.[0] ?? '')).find(t => /\d{4}-\d{2}-\d{2}/.test(t)) || '';
   const ds = [...new Set(line.match(/\d{4}-\d{2}-\d{2}/g) || [])];
   if (!ds.length) throw new Error('파일에서 매출 날짜를 찾지 못했습니다');
   if (ds.length > 1) throw new Error(`기간 합계 파일입니다(${ds[0]} ~ ${ds[1]}). 하루씩 조회해서 받아주세요`);
+  if (/총\s*1개점/.test(line)) throw new Error('한 매장만 조회한 파일입니다. 전체 매장으로 조회해서 받아주세요');
   const shop = line.match(/매장\s*:\s*([^,]+)/)?.[1].trim();
   if (shop && shop !== '전체') throw new Error(`한 매장(${shop})만 조회한 파일입니다. 매장을 "전체"로 조회해서 받아주세요`);
   const h = rows.findIndex(r => r.some(c => squash(c) === (kind === 'stores' ? '매장명' : '상품명')));
@@ -50,8 +52,8 @@ export function parseOkpos(rows) {
     if (!out.length) throw new Error('매장 매출이 한 건도 없습니다');
     return { kind, date: ds[0], stores: out, net };
   }
-  const c = { code: col('상품코드'), name: col('상품명'), qty: col('수량', '판매수량'), net: col('실매출', '실매출액') }, no = Math.max(H.findIndex(x => /^No\.?$/i.test(x)), 0); // ABC 분석은 첫 칸이 등급
-  out = rows.slice(h + 1).filter(r => /^\d+$/.test(String(r[no]).trim()) && r[c.name]).map(r => ({ code: String(r[c.code]), name: String(r[c.name]).trim(), qty: N(r[c.qty]), net: N(r[c.net]) }));
+  const c = { code: col('상품코드'), name: col('상품명'), qty: col('수량', '판매수량'), net: col('실매출', '실매출액') };
+  out = rows.slice(h + 1).filter(r => /^\d+$/.test(String(r[0]).trim()) && r[c.name]).map(r => ({ code: String(r[c.code]), name: String(r[c.name]).trim(), qty: N(r[c.qty]), net: N(r[c.net]) }));
   net = out.reduce((a, s) => a + s.net, 0);
   if (total && Math.abs(N(total[c.net]) - net) > 1) throw new Error(`합계가 맞지 않습니다(파일 합계 ${num(N(total[c.net]))}, 상품 합 ${num(net)})`);
   if (!out.length) throw new Error('상품 매출이 한 건도 없습니다');
